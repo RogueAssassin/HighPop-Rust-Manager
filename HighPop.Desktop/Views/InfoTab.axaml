@@ -75,7 +75,7 @@
             </Grid>
             <WrapPanel Margin="0,14,0,0">
               <Button Margin="0,0,8,0" Command="{Binding OpenInstallFolderCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="13" Height="13" /><TextBlock Text="Open server files" /></StackPanel></Button>
-              <Button Margin="0,0,8,0" Content="↻ Rescan mods" Command="{Binding RefreshInstalledPluginsCommand}" />
+              <Button Margin="0,0,8,0" Content="Rescan mods" Command="{Binding RefreshInstalledPluginsCommand}" />
               <Button Margin="0,0,8,0" Command="{Binding OpenLogDirectoryCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="13" Height="13" /><TextBlock Text="Open Rust logs" /></StackPanel></Button>
               <Button Margin="0,0,8,0" Command="{Binding OpenServerConfigDirectoryCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="13" Height="13" /><TextBlock Text="Open config folder" /></StackPanel></Button>
               <Button Content="Open server.cfg" Command="{Binding OpenServerConfigCommand}" />

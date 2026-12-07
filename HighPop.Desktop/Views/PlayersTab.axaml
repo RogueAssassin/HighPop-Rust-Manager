@@ -38,7 +38,7 @@
           <Border Classes="pill"><StackPanel><TextBlock Classes="sub" Text="In-game time" /><TextBlock Classes="mono" Text="{Binding ServerInfo.GameTimeText}" FontSize="13" /></StackPanel></Border>
         </WrapPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8" Spacing="6">
-          <Button Content="↻ Refresh" Command="{Binding RefreshPlayersCommand}" />
+          <Button Content="Refresh" Command="{Binding RefreshPlayersCommand}" />
           <Button Content="Select all online" Command="{Binding Players.SelectAllPlayersCommand}" />
           <Button Content="Clear selection" Command="{Binding Players.ClearPlayerSelectionCommand}" />
           <Button Content="Bulk kick" Margin="6,0,0,0" Command="{Binding Players.BulkKickPlayersCommand}" IsEnabled="{Binding Players.IsRunning}" />

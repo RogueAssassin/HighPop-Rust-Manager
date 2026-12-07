@@ -12,7 +12,7 @@
   <Grid RowDefinitions="48,*" ColumnDefinitions="260,*">
 
     <!-- ══ TITLE BAR ══ (the desktop keeps its own window buttons; this is the brand strip under them) -->
-    <Border Grid.ColumnSpan="2" Background="{DynamicResource BrandHeaderBrush}"
+    <Border Grid.ColumnSpan="2" Background="{DynamicResource BgSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <Grid>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" Spacing="8">
@@ -23,7 +23,7 @@
                   BorderBrush="{DynamicResource AccentGreenBrush}" BorderThickness="1" CornerRadius="4"
                   Padding="7,2" VerticalAlignment="Center">
             <Panel>
-              <TextBlock Text="{Binding LatestVersion, StringFormat='⬆ {0} available'}" FontSize="11" FontWeight="SemiBold"
+              <TextBlock Text="{Binding LatestVersion, StringFormat='{}{0} available'}" FontSize="11" FontWeight="SemiBold"
                          Foreground="{DynamicResource AccentGreenBrush}" IsVisible="{Binding !UpdateDownloading}" />
               <TextBlock Text="{Binding UpdateStatusText}" FontSize="11" FontWeight="SemiBold"
                          Foreground="{DynamicResource AccentGreenBrush}" IsVisible="{Binding UpdateDownloading}" />
@@ -49,7 +49,7 @@
     </Border>
 
     <!-- ══ SIDEBAR ══ -->
-    <Border Grid.Row="1" Background="{DynamicResource BrandHeaderBrush}"
+    <Border Grid.Row="1" Background="{DynamicResource BgSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
       <DockPanel>
         <!-- Bottom buttons -->
@@ -109,8 +109,8 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <Grid ColumnDefinitions="*,Auto,Auto" Margin="16,12,8,4">
-              <TextBlock Text="{Binding Loc.Servers}" FontSize="10" FontWeight="Bold"
-                         Foreground="{DynamicResource AccentBlueBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Loc.Servers}" FontSize="12" FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
               <ComboBox Grid.Column="1" x:Name="SortCombo" Width="100" MinHeight="22" Height="26" FontSize="11" Padding="8,0"
                         SelectionChanged="SortCombo_SelectionChanged" Loaded="SortCombo_Loaded">
                 <ComboBoxItem Content="A → Z" Tag="name-asc" />
@@ -140,13 +140,13 @@
                 <UniformGrid Rows="2" Columns="2">
                   <Button Classes="primary" FontSize="10" MinHeight="0" Height="28" Padding="6,0" Margin="1"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          Content="▶ Start" Command="{Binding BatchStartCommand}" ToolTip.Tip="Start selected servers" />
+                          Content="Start" Command="{Binding BatchStartCommand}" ToolTip.Tip="Start selected servers" />
                   <Button FontSize="10" MinHeight="0" Height="28" Padding="6,0" Margin="1"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          Content="■ Stop" Command="{Binding BatchStopCommand}" ToolTip.Tip="Stop selected servers" />
+                          Content="Stop" Command="{Binding BatchStopCommand}" ToolTip.Tip="Stop selected servers" />
                   <Button FontSize="10" MinHeight="0" Height="28" Padding="6,0" Margin="1"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          Content="↺ Restart" Command="{Binding BatchRestartCommand}" ToolTip.Tip="Restart selected servers" />
+                          Content="Restart" Command="{Binding BatchRestartCommand}" ToolTip.Tip="Restart selected servers" />
                   <Button FontSize="10" MinHeight="0" Height="28" Padding="6,0" Margin="1"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                           Content="Backup" Command="{Binding BatchBackupCommand}" ToolTip.Tip="Backup selected servers" />
@@ -182,7 +182,7 @@
             <!-- Servers on connected remote machines -->
             <StackPanel IsVisible="{Binding RemoteServers.Count, Converter={x:Static conv:HasItemsConverter.Instance}}">
               <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="12,8,12,4" />
-              <TextBlock Text="REMOTE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBlueBrush}"
+              <TextBlock Text="Remote" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"
                          Margin="16,8,8,4" />
               <ListBox Classes="servers" ItemsSource="{Binding SortedRemoteServers}" SelectedItem="{Binding SelectedRemoteServer}"
                        Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Disabled">
@@ -241,7 +241,7 @@
               <Grid RowDefinitions="Auto,Auto,*" Background="{DynamicResource BgDeepBrush}">
 
                 <!-- Header -->
-                <Border Background="{DynamicResource BrandHeaderBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                <Border Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="0,0,0,1" Padding="24,14,24,10">
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
@@ -263,12 +263,12 @@
                                Margin="20,0,0,8" TextTrimming="CharacterEllipsis" />
                     <!-- Lifecycle command deck -->
                     <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
-                      <Button Classes="success" Content="▶  Start" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" />
-                      <Button Classes="primary" Content="■  Stop safely" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" />
-                      <Button Classes="danger" Content="Force Stop PID" Command="{Binding ForceStopCommand}" IsEnabled="{Binding CanForceStop}"
+                      <Button Classes="success" Content="Start" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" />
+                      <Button Content="Stop safely" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" />
+                      <Button Classes="danger" Content="Force stop" Command="{Binding ForceStopCommand}" IsEnabled="{Binding CanForceStop}"
                               ToolTip.Tip="Force-close the exact Rust PID started by HighPop, including its process tree." />
-                      <Button Content="↻  Restart" Command="{Binding RestartCommand}" IsEnabled="{Binding CanStop}" ToolTip.Tip="Restart" />
-                      <Button Content="↓  Install / Update" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstallServerFiles}"
+                      <Button Content="Restart" Command="{Binding RestartCommand}" IsEnabled="{Binding CanStop}" ToolTip.Tip="Restart" />
+                      <Button Content="Install or update" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstallServerFiles}"
                               ToolTip.Tip="Pulls and validates the latest Rust Dedicated Server files. Stop Rust before using this button." />
                       <Button Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center"
                               Command="{Binding OpenInstallFolderCommand}" ToolTip.Tip="Open install folder">
@@ -308,7 +308,7 @@
                           BorderThickness="0,0,0,1" Padding="24,8" IsVisible="{Binding IsRunning}">
                     <StackPanel Orientation="Horizontal" Spacing="32">
                       <StackPanel>
-                        <TextBlock Text="CPU" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="CPU" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
                         <StackPanel Orientation="Horizontal">
                           <TextBlock Text="{Binding CpuPercent, StringFormat={}{0:F1}}" FontSize="16" FontWeight="Bold" />
                           <TextBlock Text="%" FontSize="12" VerticalAlignment="Bottom" Margin="1,0,0,1"
@@ -404,25 +404,14 @@
 
     <!-- ══ ADD SERVER DIALOG ══ -->
     <Panel Grid.RowSpan="2" Grid.ColumnSpan="2" IsVisible="{Binding ShowAddDialog}">
-      <Border Background="#0D1117" Opacity="0.75" />
+      <Border Background="#0A0B0D" Opacity="0.75" />
       <Border Classes="card" Width="480" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="28">
         <StackPanel Spacing="4">
           <TextBlock Text="{Binding Loc.DialogTitle}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
 
-          <TextBlock Classes="label" Text="Rust Dedicated Server" />
-          <Border Classes="card" Padding="12" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Image Source="avares://HighPop.Desktop/Assets/highpop-mark.png" Width="38" Height="38" />
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Rust" FontWeight="Bold" FontSize="15" />
-                <TextBlock Text="High-population dedicated server" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
           <TextBlock Classes="label" Text="{Binding Loc.DialogName}" />
           <TextBox Text="{Binding NewServerName}" />
-          <TextBlock Text="Tip: a descriptive name (e.g. &quot;Friday Night Rust&quot;) is easier to find later than just the game's name"
+          <TextBlock Text="Something you will recognise in the list, like &quot;Friday Night Rust&quot;."
                      FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,12" TextWrapping="Wrap" />
 
           <TextBlock Classes="label" Text="{Binding Loc.DialogInstall}" />

@@ -1,4 +1,4 @@
-<!-- Control styles that mirror HighPop/Themes/Styles.xaml. Classes use the Windows style names, lower-cased:
+<!-- Control styles. Radius: 4 for controls, 6 for panels.
      Button.primary / success / danger / ghost, Border.card / pill, TextBlock.section / label / note / muted. -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,9 +16,9 @@
 
   <!-- Buttons: every plain button is the quiet "ghost" look; classes add the accent variants. -->
   <Style Selector="Button">
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="14,7" />
+    <Setter Property="Padding" Value="12,6" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Background" Value="{DynamicResource BgSurface3Brush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -26,24 +26,21 @@
   </Style>
   <!-- Hover and pressed states of the accent variants (the plain button states come from the Button* resources). -->
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource BrandGradientBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryBgHoverBrush}" />
     <Setter Property="Foreground" Value="White" />
-    <Setter Property="Opacity" Value="0.9" />
   </Style>
   <Style Selector="Button.success:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.success:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource SuccessFgBrush}" />
-    <Setter Property="Opacity" Value="0.9" />
   </Style>
   <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DangerBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource DangerFgBrush}" />
-    <Setter Property="Opacity" Value="0.9" />
   </Style>
 
   <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{DynamicResource BrandGradientBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentVioletBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBgBrush}" />
     <Setter Property="Foreground" Value="White" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
@@ -54,36 +51,36 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.danger">
-    <Setter Property="Background" Value="{DynamicResource DangerBgBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentRedBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource DangerFgBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentRedBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- Toggle buttons: the checked state is the blue tint from GhostToggleButton. -->
   <Style Selector="ToggleButton">
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#173246" />
+    <Setter Property="Background" Value="#25364C" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBlueBrush}" />
   </Style>
 
   <Style Selector="TextBox">
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="CaretBrush" Value="{DynamicResource AccentBlueBrush}" />
-    <Setter Property="MinHeight" Value="42" />
-    <Setter Property="Padding" Value="22,10" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="10,6" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="ComboBox">
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
   </Style>
 
   <Style Selector="ListBoxItem">
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
   </Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource BgSurface2Brush}" />
@@ -100,16 +97,16 @@
     <Setter Property="Background" Value="{DynamicResource BgSurface2Brush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="18" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="16" />
     <Setter Property="Margin" Value="0,0,0,14" />
   </Style>
   <Style Selector="Border.pill">
     <Setter Property="Background" Value="{DynamicResource BgSurface3Brush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,3" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
@@ -186,7 +183,7 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="bd" Background="Transparent" CornerRadius="8" Margin="0,1" Padding="10,9">
+        <Border Name="bd" Background="Transparent" CornerRadius="4" Margin="0,1" Padding="10,8">
           <Grid ColumnDefinitions="30,*">
             <Border Name="bar" Background="{DynamicResource AccentBlueBrush}" CornerRadius="2" Width="3"
                     HorizontalAlignment="Left" Margin="-6,2,0,2" IsVisible="False" />

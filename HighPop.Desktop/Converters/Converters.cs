@@ -9,10 +9,10 @@ namespace HighPop.Desktop.Converters;
 public sealed class ConsoleTypeBrushConverter : IValueConverter
 {
     private static readonly IBrush Default = new SolidColorBrush(Color.Parse("#EEF1F8"));
-    private static readonly IBrush Input = new SolidColorBrush(Color.Parse("#34C77B"));
-    private static readonly IBrush Warning = new SolidColorBrush(Color.Parse("#FFB020"));
-    private static readonly IBrush Error = new SolidColorBrush(Color.Parse("#F06A6A"));
-    private static readonly IBrush System = new SolidColorBrush(Color.Parse("#38BDF8"));
+    private static readonly IBrush Input = new SolidColorBrush(Color.Parse("#4CB782"));
+    private static readonly IBrush Warning = new SolidColorBrush(Color.Parse("#E0A93A"));
+    private static readonly IBrush Error = new SolidColorBrush(Color.Parse("#E5716B"));
+    private static readonly IBrush System = new SolidColorBrush(Color.Parse("#6EA8E8"));
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is ConsoleMessageType type ? type.ToString() switch
@@ -44,7 +44,7 @@ public sealed class ConnectedTextConverter : IValueConverter
 public sealed class ConnectedBrushConverter : IValueConverter
 {
     public static readonly ConnectedBrushConverter Instance = new();
-    private static readonly IBrush On = new SolidColorBrush(Color.Parse("#34C77B"));
+    private static readonly IBrush On = new SolidColorBrush(Color.Parse("#4CB782"));
     private static readonly IBrush Off = new SolidColorBrush(Color.Parse("#7A8398"));
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>

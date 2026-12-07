@@ -13,16 +13,16 @@ public partial class LocalizationService : ObservableObject
     public string Total              => "total";
 
     // ── Sidebar ────────────────────────────────────────────────────────
-    public string Servers            => "SERVERS";
+    public string Servers            => "Servers";
     public string AddServer          => "+ Add Server";
     public string BackupAll          => "💾 Backup All";
     public string SettingsBtn        => "⚙ Settings";
 
     // ── Server header ──────────────────────────────────────────────────
-    public string BtnStart           => "▶  Start";
-    public string BtnStop            => "■  Stop";
+    public string BtnStart           => "Start";
+    public string BtnStop            => "Stop";
     public string BtnRestart         => "↺";
-    public string BtnInstall         => "↓  Install / Update";
+    public string BtnInstall         => "Install or update";
     public string Uptime             => "Uptime";
 
     // ── Status ─────────────────────────────────────────────────────────
@@ -86,7 +86,7 @@ public partial class LocalizationService : ObservableObject
     public string InfoDescription    => "Description";
 
     // ── Add dialog ─────────────────────────────────────────────────────
-    public string DialogTitle        => "New game server";
+    public string DialogTitle        => "New Rust server";
     public string DialogGame         => "Game";
     public string DialogName         => "Server name";
     public string DialogInstall      => "Install folder";
