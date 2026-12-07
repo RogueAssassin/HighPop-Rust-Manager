@@ -1,28 +1,28 @@
-<!-- Same names and values as HighPop/Themes/Colors.xaml (the Windows app), so a view can move between the two unchanged. -->
+<!-- HighPop palette: graphite surfaces (the steel of the HP mark), one blue accent, colour only where it says something. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- Background layers -->
-  <Color x:Key="BgDeepColor">#0B0D14</Color>
-  <Color x:Key="BgSurfaceColor">#10131C</Color>
-  <Color x:Key="BgSurface2Color">#161A25</Color>
-  <Color x:Key="BgSurface3Color">#1E2331</Color>
+  <Color x:Key="BgDeepColor">#111316</Color>
+  <Color x:Key="BgSurfaceColor">#16191D</Color>
+  <Color x:Key="BgSurface2Color">#1B1F24</Color>
+  <Color x:Key="BgSurface3Color">#242930</Color>
 
   <!-- Accent colours -->
-  <Color x:Key="AccentBlueColor">#38BDF8</Color>
-  <Color x:Key="AccentVioletColor">#A855F7</Color>
-  <Color x:Key="AccentGreenColor">#34C77B</Color>
-  <Color x:Key="AccentRedColor">#F06A6A</Color>
-  <Color x:Key="AccentYellowColor">#FFB020</Color>
-  <Color x:Key="AccentOrangeColor">#F59E0B</Color>
+  <Color x:Key="AccentBlueColor">#6EA8E8</Color>
+  <Color x:Key="AccentVioletColor">#A9B4C4</Color>
+  <Color x:Key="AccentGreenColor">#4CB782</Color>
+  <Color x:Key="AccentRedColor">#E5716B</Color>
+  <Color x:Key="AccentYellowColor">#E0A93A</Color>
+  <Color x:Key="AccentOrangeColor">#D9932E</Color>
 
   <!-- Text -->
-  <Color x:Key="TextPrimaryColor">#EEF1F8</Color>
-  <Color x:Key="TextSecondaryColor">#AEB6C8</Color>
-  <Color x:Key="TextMutedColor">#8E97AB</Color>
+  <Color x:Key="TextPrimaryColor">#E8EAED</Color>
+  <Color x:Key="TextSecondaryColor">#B4BAC3</Color>
+  <Color x:Key="TextMutedColor">#9299A4</Color>
 
   <!-- Border -->
-  <Color x:Key="BorderColor">#252B3A</Color>
+  <Color x:Key="BorderColor">#2E343D</Color>
 
   <SolidColorBrush x:Key="BgDeepBrush" Color="{StaticResource BgDeepColor}" />
   <SolidColorBrush x:Key="BgSurfaceBrush" Color="{StaticResource BgSurfaceColor}" />
@@ -43,30 +43,22 @@
   <SolidColorBrush x:Key="BorderActiveBrush" Color="{StaticResource AccentBlueColor}" />
 
   <!-- Shared selection palette used by lists and dropdowns. -->
-  <SolidColorBrush x:Key="SelectionActiveBrush" Color="#29214A" />
-  <SolidColorBrush x:Key="SelectionInactiveBrush" Color="#1C2034" />
+  <SolidColorBrush x:Key="SelectionActiveBrush" Color="#25364C" />
+  <SolidColorBrush x:Key="SelectionInactiveBrush" Color="#222A35" />
 
   <!-- Button tints from the Windows styles. -->
-  <SolidColorBrush x:Key="SuccessBgBrush" Color="#153C32" />
-  <SolidColorBrush x:Key="SuccessFgBrush" Color="#B8FFD2" />
-  <SolidColorBrush x:Key="DangerBgBrush" Color="#421C2A" />
-  <SolidColorBrush x:Key="DangerFgBrush" Color="#FFD5DD" />
+  <SolidColorBrush x:Key="SuccessBgBrush" Color="#1D3A2C" />
+  <SolidColorBrush x:Key="SuccessFgBrush" Color="#C4EBD5" />
+  <SolidColorBrush x:Key="DangerBgBrush" Color="#3A2323" />
+  <SolidColorBrush x:Key="DangerFgBrush" Color="#F3CFCC" />
 
-  <!-- Violet at the product edge, cyan at the action edge. -->
-  <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
-    <GradientStop Color="#8B5CF6" Offset="0" />
-    <GradientStop Color="#2563EB" Offset="0.52" />
-    <GradientStop Color="#22D3EE" Offset="1" />
-  </LinearGradientBrush>
-  <LinearGradientBrush x:Key="BrandHeaderBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-    <GradientStop Color="#141226" Offset="0" />
-    <GradientStop Color="#10141F" Offset="0.55" />
-    <GradientStop Color="#0E171E" Offset="1" />
-  </LinearGradientBrush>
+  <!-- Filled primary action; white text on it passes 4.5:1. -->
+  <SolidColorBrush x:Key="PrimaryBgBrush" Color="#2F6AB5" />
+  <SolidColorBrush x:Key="PrimaryBgHoverBrush" Color="#3877C6" />
 
   <!-- Overrides of the Fluent theme's own brushes, so hover, focus and selection follow the HighPop palette. -->
   <StaticResource x:Key="ButtonBackground" ResourceKey="BgSurface3Brush" />
-  <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#262C3E" />
+  <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2D333C" />
   <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="BgSurface2Brush" />
   <StaticResource x:Key="ButtonForeground" ResourceKey="TextSecondaryBrush" />
   <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextPrimaryBrush" />

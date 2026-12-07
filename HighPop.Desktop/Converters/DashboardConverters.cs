@@ -8,9 +8,9 @@ namespace HighPop.Desktop.Converters;
 public sealed class PercentBrushConverter : IValueConverter
 {
     public static readonly PercentBrushConverter Instance = new();
-    private static readonly IBrush Ok = new SolidColorBrush(Color.Parse("#34C77B"));
-    private static readonly IBrush Warn = new SolidColorBrush(Color.Parse("#FFB020"));
-    private static readonly IBrush Bad = new SolidColorBrush(Color.Parse("#F06A6A"));
+    private static readonly IBrush Ok = new SolidColorBrush(Color.Parse("#4CB782"));
+    private static readonly IBrush Warn = new SolidColorBrush(Color.Parse("#E0A93A"));
+    private static readonly IBrush Bad = new SolidColorBrush(Color.Parse("#E5716B"));
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -35,11 +35,11 @@ public sealed class RemoteStatusBrushConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         new SolidColorBrush(Color.Parse((value as string) switch
         {
-            "Running" => "#34C77B",
-            "Starting" or "Stopping" => "#FFB020",
+            "Running" => "#4CB782",
+            "Starting" or "Stopping" => "#E0A93A",
             "Installing" => "#22D3EE",
             "Updating" => "#A855F7",
-            "Error" => "#F06A6A",
+            "Error" => "#E5716B",
             _ => "#7A8398",
         }));
 

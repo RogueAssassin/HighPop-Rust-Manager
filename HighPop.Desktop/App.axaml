@@ -13,17 +13,17 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <!-- The Windows palette: deep blue-black surfaces, cool grey text, cyan accent. -->
+        <!-- Matches Themes/Colors.axaml. -->
         <ColorPaletteResources x:Key="Dark"
-                               Accent="#38BDF8"
-                               RegionColor="#0B0D14"
-                               ErrorText="#F06A6A"
-                               AltHigh="#0B0D14" AltMedium="#0B0D14" AltMediumHigh="#0B0D14" AltMediumLow="#0B0D14" AltLow="#0B0D14"
-                               BaseHigh="#EEF1F8" BaseMediumHigh="#D3D9E6" BaseMedium="#AEB6C8" BaseMediumLow="#7A8398" BaseLow="#2A3042"
-                               ChromeHigh="#3A4256" ChromeMedium="#1E2331" ChromeMediumLow="#161A25" ChromeLow="#10131C"
-                               ChromeAltLow="#AEB6C8" ChromeDisabledLow="#4A5266" ChromeDisabledHigh="#252B3A"
-                               ChromeBlackLow="#10131C" ChromeBlackMedium="#161A25" ChromeBlackHigh="#0B0D14" ChromeBlackMediumLow="#161A25"
-                               ListLow="#1E2331" ListMedium="#252B3A" />
+                               Accent="#6EA8E8"
+                               RegionColor="#111316"
+                               ErrorText="#E5716B"
+                               AltHigh="#111316" AltMedium="#111316" AltMediumHigh="#111316" AltMediumLow="#111316" AltLow="#111316"
+                               BaseHigh="#E8EAED" BaseMediumHigh="#D2D6DC" BaseMedium="#B4BAC3" BaseMediumLow="#7D848F" BaseLow="#313741"
+                               ChromeHigh="#404753" ChromeMedium="#242930" ChromeMediumLow="#1B1F24" ChromeLow="#16191D"
+                               ChromeAltLow="#B4BAC3" ChromeDisabledLow="#505762" ChromeDisabledHigh="#2E343D"
+                               ChromeBlackLow="#16191D" ChromeBlackMedium="#1B1F24" ChromeBlackHigh="#111316" ChromeBlackMediumLow="#1B1F24"
+                               ListLow="#242930" ListMedium="#2E343D" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://OxyPlot.Avalonia/Themes/Default.axaml" />
