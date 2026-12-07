@@ -10,7 +10,7 @@
   </Style>
 
   <!-- Icon-only buttons (the 36 and 26 px squares and the bottom icon row) take their accessible name from their tooltip. -->
-  <Style Selector="Button[Width=36], Button[Width=26], Button[Height=32]">
+  <Style Selector="Button[Width=36], Button[Width=34], Button[Width=26], Button[Height=32]">
     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding $self.(ToolTip.Tip)}" />
   </Style>
 

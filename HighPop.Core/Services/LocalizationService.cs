@@ -15,8 +15,8 @@ public partial class LocalizationService : ObservableObject
     // ── Sidebar ────────────────────────────────────────────────────────
     public string Servers            => "Servers";
     public string AddServer          => "+ Add Server";
-    public string BackupAll          => "💾 Backup All";
-    public string SettingsBtn        => "⚙ Settings";
+    public string BackupAll          => "Back up all";
+    public string SettingsBtn        => "Settings";
 
     // ── Server header ──────────────────────────────────────────────────
     public string BtnStart           => "Start";
@@ -69,11 +69,11 @@ public partial class LocalizationService : ObservableObject
     public string FieldInstallPath   => "Install directory";
     public string CheckAutoRestart   => "Auto-restart after crash";
     public string CheckAutoUpdate    => "Auto-update on startup";
-    public string BtnCheckPorts      => "🔍  Check ports";
-    public string BtnOpenFolder      => "📁 Open";
+    public string BtnCheckPorts      => "Check ports";
+    public string BtnOpenFolder      => "Open folder";
 
     // ── Backups ────────────────────────────────────────────────────────
-    public string BackupCreate       => "💾  Create backup";
+    public string BackupCreate       => "Create backup";
     public string BackupRestore      => "↩ Restore";
     public string BackupCount        => "backups";
 

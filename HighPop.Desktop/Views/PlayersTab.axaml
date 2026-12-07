@@ -47,19 +47,20 @@
         <WrapPanel IsVisible="{Binding Players.HasPlayerCommands}">
           <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Name or SteamID" /><TextBox Width="180" Text="{Binding Players.PlayerInput}" /></StackPanel>
           <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Kick reason (optional)" /><TextBox Width="170" Text="{Binding Players.KickReason}" /></StackPanel>
-          <Button Content="Kick" Margin="0,0,4,0" VerticalAlignment="Bottom" Command="{Binding Players.KickPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
-          <StackPanel Margin="10,0,6,0"><TextBlock Classes="fl" Text="Ban reason (optional)" /><TextBox Width="170" Text="{Binding Players.BanReason}" /></StackPanel>
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Duration (blank = permanent)" /><TextBox Width="145" ToolTip.Tip="Examples: 30m, 12h, 7d, 1M7d" Text="{Binding Players.BanDuration}" /></StackPanel>
+          <Button Content="Kick" VerticalAlignment="Bottom" Command="{Binding Players.KickPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
+        </WrapPanel>
+        <WrapPanel Margin="0,8,0,0" IsVisible="{Binding Players.HasPlayerCommands}">
+          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Ban reason (optional)" /><TextBox Width="180" Text="{Binding Players.BanReason}" /></StackPanel>
+          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Duration (blank = permanent)" /><TextBox Width="170" ToolTip.Tip="Examples: 30m, 12h, 7d, 1M7d" Text="{Binding Players.BanDuration}" /></StackPanel>
           <Button Content="Ban / timed ban" Classes="danger" VerticalAlignment="Bottom" Command="{Binding Players.BanPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
           <Button Content="Unban" Margin="6,0,0,0" VerticalAlignment="Bottom" Command="{Binding Players.UnbanPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
         </WrapPanel>
-        <WrapPanel Margin="0,10,0,0">
+        <WrapPanel Margin="0,8,0,0">
           <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Persistent staff note" /><TextBox Width="420" Text="{Binding Players.PlayerNote}" /></StackPanel>
           <Button Content="Save note" Classes="primary" VerticalAlignment="Bottom" Command="{Binding Players.SavePlayerNoteCommand}" />
           <Button Content="Allow whitelist" Margin="10,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.GrantWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
           <Button Content="Remove whitelist" Margin="6,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.RevokeWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
         </WrapPanel>
-        <TextBlock Classes="sub" Text="Whitelist controls require Carbon/Oxide plus the Whitelist plugin. Timed bans use Rust's native banid duration format." Margin="0,7,0,0" TextWrapping="Wrap" />
         <TextBlock Text="{Binding Players.ModerationStatus}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
@@ -101,12 +102,12 @@
                           <TextBlock Classes="sub" Text="{Binding AccessText}" Foreground="{DynamicResource AccentGreenBrush}" />
                         </StackPanel>
                         <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-                          <Button Content="🌐" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Open Steam profile" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.OpenSteamProfileCommand}" />
-                          <Button Content="⧉" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Copy Steam64 ID" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.CopyPlayerSteamIdCommand}" />
-                          <Button Content="📍" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Use as the teleport destination in Player tools" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.UseAsTeleportDestinationCommand}" />
-                          <Button Content="✎" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Select this player for moderation and Player tools" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.UsePlayerForModerationCommand}" />
-                          <Button Content="👢" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Kick" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.KickOnlinePlayerCommand}" />
-                          <Button Classes="danger" Content="🚫" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Ban" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.BanOnlinePlayerCommand}" />
+                          <Button Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Open Steam profile" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.OpenSteamProfileCommand}"><ctl:StrokeIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" /></Button>
+                          <Button Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Copy Steam64 ID" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.CopyPlayerSteamIdCommand}"><ctl:StrokeIcon Data="{StaticResource IconCopy}" Width="15" Height="15" /></Button>
+                          <Button Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Use as the teleport destination in Player tools" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.UseAsTeleportDestinationCommand}"><ctl:StrokeIcon Data="{StaticResource IconPin}" Width="15" Height="15" /></Button>
+                          <Button Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Select this player for moderation and Player tools" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.UsePlayerForModerationCommand}"><ctl:StrokeIcon Data="{StaticResource IconEdit}" Width="15" Height="15" /></Button>
+                          <Button Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Kick" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.KickOnlinePlayerCommand}"><ctl:StrokeIcon Data="{StaticResource IconKick}" Width="15" Height="15" /></Button>
+                          <Button Classes="danger" Width="34" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Ban" CommandParameter="{Binding}" Command="{ReflectionBinding $parent[UserControl].DataContext.Players.BanOnlinePlayerCommand}"><ctl:StrokeIcon Data="{StaticResource IconBan}" Width="15" Height="15" /></Button>
                         </StackPanel>
                       </Grid>
                     </Border>
@@ -124,7 +125,7 @@
           <StackPanel Margin="16,10">
             <Border Classes="row" Margin="0,0,0,10"><StackPanel>
               <TextBlock FontSize="12" TextWrapping="Wrap"><Run Text="Target: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Players.PlayerInput, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-              <TextBlock Classes="sub" Margin="0,3,0,0" TextWrapping="Wrap" Text="Pick a player with ✎ on Playing now, or type a name or Steam64 ID in the Name or SteamID box above. Commands go through WebRCON and Rust's reply shows below." />
+              <TextBlock Classes="sub" Margin="0,3,0,0" TextWrapping="Wrap" Text="Pick a player with the edit button on Playing now, or type a name or Steam64 ID in the Name or SteamID box above. Commands go through WebRCON and Rust's reply shows below." />
               <TextBlock Classes="mono" Text="{Binding Players.PlayerToolOutput}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                          IsVisible="{Binding Players.PlayerToolOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel></Border>
@@ -162,7 +163,7 @@
                   <Button Content="1000" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
                   <Button Content="10000" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
                 </WrapPanel>
-                <WrapPanel Margin="0,10,0,0">
+                <WrapPanel Margin="0,8,0,0">
                   <Button Content="Give to target" Classes="primary" Margin="0,0,6,0" Command="{Binding Players.GiveItemCommand}" IsEnabled="{Binding Players.IsRunning}" />
                   <Button Content="Give to everyone online" Command="{Binding Players.GiveItemToAllCommand}" IsEnabled="{Binding Players.IsRunning}" />
                 </WrapPanel>

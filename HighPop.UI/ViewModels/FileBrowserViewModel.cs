@@ -123,7 +123,7 @@ public partial class FileBrowserViewModel : ObservableObject
         }
         if (!Directory.Exists(path))
         {
-            StatusText = "Error: Folder not found.";
+            StatusText = "Folder not found. Install the server first if you have not yet.";
             return;
         }
         CurrentPath = path;
