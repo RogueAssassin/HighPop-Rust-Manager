@@ -22,7 +22,8 @@
           <TextBlock Grid.Row="4" Classes="label" Text="Game's default port" />
           <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Plugin.DefaultPort}" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Grid.Row="5" Classes="label" Text="RCON supported" />
-          <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Plugin.HasRcon}" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Text="Yes" IsVisible="{Binding Plugin.HasRcon}" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Text="No" IsVisible="{Binding !Plugin.HasRcon}" />
           <TextBlock Grid.Row="6" Classes="label" Text="Description" />
           <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Plugin.Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
         </Grid>

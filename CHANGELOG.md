@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- **Same clean look across the remaining tabs.** Emoji in buttons are replaced with words or line icons; the Players moderation form now has separate kick and ban rows; headings on the About page are sentence case; "RCON supported" shows Yes or No; the Files tab explains a missing folder.
+- Advanced metadata to v1.4.1.
+
 ## 1.4.0
 
 - **Refreshed look.** Graphite surfaces with a single blue accent replace the violet-to-cyan gradients; tighter corners and inputs; button labels are plain words; the dashboard is one compact panel of readings instead of large tiles; the new-server dialog is shorter.
