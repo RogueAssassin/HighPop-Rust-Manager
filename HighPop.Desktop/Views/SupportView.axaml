@@ -31,7 +31,7 @@
             <TextBlock Text="{Binding WgsUpdateCheckResult}" FontSize="12" Opacity="0.8" VerticalAlignment="Center" />
           </StackPanel>
           <TextBlock Grid.Row="1" Text="Maintainer" Classes="muted" />
-          <TextBlock Grid.Row="1" Grid.Column="1" Text="HighPop Contributors" FontWeight="SemiBold" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="RogueAssassin" FontWeight="SemiBold" />
           <TextBlock Grid.Row="2" Text="Platform" Classes="muted" />
           <TextBlock Grid.Row="2" Grid.Column="1" x:Name="PlatformText" FontWeight="SemiBold" />
           <TextBlock Grid.Row="3" Text="License" Classes="muted" />

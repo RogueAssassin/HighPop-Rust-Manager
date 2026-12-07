@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- The About page lists RogueAssassin as maintainer.
+- Advanced metadata to v1.4.2.
+
 ## 1.4.1
 
 - **Same clean look across the remaining tabs.** Emoji in buttons are replaced with words or line icons; the Players moderation form now has separate kick and ban rows; headings on the About page are sentence case; "RCON supported" shows Yes or No; the Files tab explains a missing folder.
