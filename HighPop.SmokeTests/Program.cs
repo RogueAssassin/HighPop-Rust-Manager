@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.0", "application and release metadata report v1.5.0");
+Check(AppInfo.Version == "1.5.1", "application and release metadata report v1.5.1");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -604,6 +604,12 @@ Check(SteamCmdService.TryParseBranchBuildId(steamAppInfo, "public", out var publ
       && SteamCmdService.TryParseBranchBuildId(steamAppInfo, "staging", out var stagingBuild)
       && stagingBuild == "20490001",
     "SteamCMD branch build IDs are parsed before auto-update restart");
+// Real Rust app info lists the name "public" under depots (no buildid) before the branches block.
+Check(SteamCmdService.TryParseBranchBuildId(
+          "\"depots\"\n{\n\t\"258551\"\n\t{\n\t\t\"manifests\"\n\t\t{\n\t\t\t\"public\"\n\t\t\t{\n\t\t\t\t\"gid\"\t\t\"516\"\n\t\t\t\t\"size\"\t\t\"49\"\n\t\t\t}\n\t\t}\n\t}\n" +
+          "\t\"branches\"\n\t{\n\t\t\"public\"\n\t\t{\n\t\t\t\"buildid\"\t\t\"27241826\"\n\t\t}\n\t}\n}\n",
+          "public", out var depotPublic) && depotPublic == "27241826",
+    "the public branch build ID is found even when depots also contain a block named public");
 Check(SteamCmdService.TryParseProgress(
           " Update state (0x61) downloading, progress: 42.75 (123 / 456)",
           out var downloadPercent, out var downloadDetail)

@@ -184,7 +184,10 @@ public sealed class RustUpdateService
             }
             if (string.IsNullOrWhiteSpace(installed) || string.IsNullOrWhiteSpace(latest))
             {
-                Log("[AutoUpdate] Could not read both the installed and the current Rust build. The running server was left untouched.",
+                var missing = string.IsNullOrWhiteSpace(installed)
+                    ? "the installed build (steamapps/appmanifest_258550.acf)"
+                    : "the current build from Steam";
+                Log($"[AutoUpdate] Could not read {missing}. The running server was left untouched.",
                     ConsoleMessageType.Warning);
                 return new(UpdateOutcome.Deferred, "Build IDs could not be compared.");
             }
