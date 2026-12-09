@@ -41,6 +41,8 @@ public class GameServer
     public int  AutoUpdateIntervalMin  { get; set; } = 30;   // minutes between update checks
     /// <summary>Minutes of in-game notice before a detected Rust update is applied.</summary>
     public int  AutoUpdateWarningMinutes { get; set; } = 5;
+    /// <summary>When the mod framework cannot be restored after an update: start the server anyway (true) or leave it stopped (false).</summary>
+    public bool AutoUpdateStartWithoutFramework { get; set; } = false;
     public bool AutoStart              { get; set; } = false;
     public bool WakeOnDemand           { get; set; } = false;
     public bool WakeOnDemandPortTrigger { get; set; } = true;

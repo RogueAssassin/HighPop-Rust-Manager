@@ -753,9 +753,23 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         try
         {
             var branch = Server.GameSpecificSettings.TryGetValue("steamBranch", out var b) && !string.IsNullOrWhiteSpace(b) ? b : Plugin.SteamBranch;
+            var frameworkBefore = hadExistingInstall ? RustUpdateService.DetectFramework(Server.InstallPath) : ModFramework.None;
             await _steamCmd.InstallOrUpdateAsync(Server.Id, Plugin.SteamAppId, Server.InstallPath, null, null, branch);
             if (!File.Exists(expectedExecutable))
                 throw new FileNotFoundException("SteamCMD completed but the Rust server executable was not installed.", expectedExecutable);
+            // An update replaces the game files Oxide patches, so a modded server would start vanilla. The
+            // automatic update cycle restores the framework itself, so only manual installs do it here.
+            if (!_inUpdateCycle && frameworkBefore is ModFramework.Oxide or ModFramework.Carbon)
+            {
+                _updateService ??= new RustUpdateService(_manager, _steamCmd, _backup, _notifications, _mods);
+                var restored = await _updateService.RestoreFrameworkAsync(Server, Plugin, frameworkBefore,
+                    (text, type) => AppendLog(text, type));
+                AppendLog("[AutoUpdate] " + restored.Message, restored.Usable ? ConsoleMessageType.System : ConsoleMessageType.Error);
+                if (!restored.Usable)
+                    throw new InvalidOperationException(
+                        $"Rust updated but {frameworkBefore} could not be restored, so the server would start without mods. " +
+                        "Install it from the Mods tab, then start the server.");
+            }
             Server.Status = ServerStatus.Stopped;
             OnPropertyChanged(nameof(InstalledVersionText));
             AppendLog("[HighPop] " + Loc.InstallDone, ConsoleMessageType.System);
@@ -1253,144 +1267,32 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         _updateTimer = null;
     }
 
+    private RustUpdateService? _updateService;
+    private bool _inUpdateCycle;
+
+    /// <summary>Runs one live update cycle through the shared service (the headless host uses the same one).</summary>
     private async Task RunPeriodicUpdateAsync(bool operatorRequested = false)
     {
         if (!await _periodicUpdateGate.WaitAsync(0)) return;
         try
         {
-            if (!IsRunning) return; // server was stopped manually
-            AppendLog("[AutoUpdate] Checking for updates...", ConsoleMessageType.System);
-
-            bool wasAutoRestart = Server.AutoRestart;
-            try
+            if (Plugin == null || !IsRunning) return; // stopped by hand: nothing to update live
+            _updateService ??= new RustUpdateService(_manager, _steamCmd, _backup, _notifications, _mods);
+            await _updateService.RunAsync(Server, Plugin, new UpdateCycleOptions
             {
-                var branch = Server.GameSpecificSettings.TryGetValue("steamBranch", out var configuredBranch)
-                    && !string.IsNullOrWhiteSpace(configuredBranch)
-                        ? configuredBranch
-                        : Plugin?.SteamBranch;
-                var installedBuild = Plugin?.GetSteamInstalledBuildId(Server);
-                var latestBuild = await _steamCmd.GetLatestBuildIdAsync(
-                    Server.Id,
-                    Plugin?.SteamAppId ?? 0,
-                    branch);
-
-                if (string.IsNullOrWhiteSpace(installedBuild) || string.IsNullOrWhiteSpace(latestBuild))
+                OperatorRequested = operatorRequested,
+                Log = (text, type) => AppendLog(text, type),
+                // The desktop keeps its own install step so the progress bar, backup and notices still show.
+                InstallFilesAsync = async () =>
                 {
-                    AppendLog(
-                        "[AutoUpdate] Could not verify both installed and current Rust build IDs. The running server was left untouched.",
-                        ConsoleMessageType.Warning);
-                    return;
-                }
-                if (string.Equals(installedBuild, latestBuild, StringComparison.Ordinal))
-                {
-                    AppendLog($"[AutoUpdate] Rust build {installedBuild} is current; no restart needed.",
-                        ConsoleMessageType.System);
-                    return;
-                }
-
-                AppendLog($"[AutoUpdate] Rust update found: {installedBuild} → {latestBuild}.",
-                    ConsoleMessageType.Warning);
-                var countdownGeneration = Server.LifecycleGeneration;
-                if (!await RunUpdateCountdownAsync(operatorRequested))
-                {
-                    Server.AutoRestart = wasAutoRestart;
-                    AppendLog("[AutoUpdate] Automatic update restart cancelled.",
-                        ConsoleMessageType.System);
-                    return;
-                }
-                if (!ServerLifecycleRules.IsCurrent(Server, countdownGeneration)
-                    || Server.DesiredState != ServerDesiredState.Running)
-                {
-                    Server.AutoRestart = wasAutoRestart;
-                    AppendLog(
-                        "[AutoUpdate] Update cancelled because a newer lifecycle request superseded the countdown.",
-                        ConsoleMessageType.Warning);
-                    return;
-                }
-                // Temporarily disable AutoRestart only for the actual stop → update → start
-                // cycle, not during the one-minute player warning.
-                Server.AutoRestart = false;
-                await _manager.StopAsync(Server, "Automatic SteamCMD update cycle",
-                    LifecycleInitiator.UpdateWorkflow);
-                var stoppedGeneration = Server.LifecycleGeneration;
-                // StopPerfMonitoring called by OnStatusChanged
-
-                await InstallAsync(); // runs SteamCMD update
-                var installedAfterUpdate = Plugin?.GetSteamInstalledBuildId(Server);
-                var updateConfirmed = string.Equals(
-                    installedAfterUpdate,
-                    latestBuild,
-                    StringComparison.Ordinal);
-                Server.AutoRestart = wasAutoRestart;
-
-                // Even if SteamCMD failed, restart the existing installation so a failed
-                // maintenance attempt does not leave a previously live server offline.
-                if (!ServerLifecycleRules.IsCurrent(Server, stoppedGeneration)
-                    || Server.DesiredState != ServerDesiredState.Stopped)
-                {
-                    AppendLog(
-                        "[AutoUpdate] Restart cancelled because a newer lifecycle request superseded the update cycle.",
-                        ConsoleMessageType.Warning);
-                    return;
-                }
-                await _manager.StartAsync(Server, LifecycleInitiator.UpdateWorkflow,
-                    "Restart after SteamCMD update cycle");
-                // StartPerfMonitoring + StartUpdateTimer called by OnStatusChanged(Running)
-                if (updateConfirmed)
-                {
-                    AppendLog("[AutoUpdate] ✅ Updated and restarted.", ConsoleMessageType.System);
-                    await _notifications.NotifyAsync(
-                        $"🔄 {Server.DisplayName} updated & restarted",
-                        Plugin?.GameName ?? "",
-                        "#22D3EE");
-                }
-                else
-                {
-                    AppendLog(
-                        "[AutoUpdate] The target build was not confirmed. The previous Rust installation was restarted.",
-                        ConsoleMessageType.Warning);
-                }
-            }
-            catch (Exception ex)
-            {
-                Server.AutoRestart = wasAutoRestart;
-                AppendLog($"[AutoUpdate] ❌ {ex.Message}", ConsoleMessageType.Error);
-            }
+                    _inUpdateCycle = true;
+                    try { await InstallAsync(); }
+                    finally { _inUpdateCycle = false; }
+                    return Server.Status != ServerStatus.Error;
+                },
+            });
         }
         finally { _periodicUpdateGate.Release(); }
-    }
-
-    private async Task<bool> RunUpdateCountdownAsync(bool operatorRequested)
-    {
-        var checkpoints = ServerMaintenancePolicy.GetUpdateCountdownSeconds(
-            Server.AutoUpdateWarningMinutes);
-        for (var index = 0; index < checkpoints.Count; index++)
-        {
-            if (!IsRunning || (!operatorRequested && !Server.AutoUpdate)) return false;
-
-            var remaining = checkpoints[index];
-            var label = ServerMaintenancePolicy.FormatCountdown(remaining);
-            await _manager.WarnPlayersAsync(
-                Server,
-                $"Rust server update scheduled in {label}. The world will be saved before restart.");
-
-            var next = index + 1 < checkpoints.Count ? checkpoints[index + 1] : 0;
-            if (!await DelayUpdateCountdownAsync(remaining - next, operatorRequested)) return false;
-        }
-        return IsRunning && (operatorRequested || Server.AutoUpdate);
-    }
-
-    private async Task<bool> DelayUpdateCountdownAsync(int seconds, bool operatorRequested)
-    {
-        var remaining = seconds;
-        while (remaining > 0)
-        {
-            var slice = Math.Min(30, remaining);
-            await Task.Delay(TimeSpan.FromSeconds(slice));
-            remaining -= slice;
-            if (!IsRunning || (!operatorRequested && !Server.AutoUpdate)) return false;
-        }
-        return true;
     }
 
     // ── Custom join domain ───────────────────────────────────────────────────

@@ -41,6 +41,8 @@ internal sealed class Host
         StartWebApi();
         await ResumeServersAsync();
         _sp.GetRequiredService<ServerHealthService>().StartMonitoring();
+        using var updates = new RustUpdateWatcher(_sp.GetRequiredService<RustUpdateService>(), () => _servers, Log);
+        updates.Start();
 
         using var quit = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; quit.Cancel(); };

@@ -17,6 +17,8 @@ internal static class Cli
         highpop-server add <name> [--path DIR] [--autostart]
                                                  create a Rust server profile
         highpop-server install <name|id>         install or update Rust with SteamCMD
+        highpop-server autoupdate <name|id> on|off [--every MIN] [--warn MIN] [--start-without-framework]
+                                                 watch for Rust updates and apply them with a player warning
         highpop-server start|stop|restart <name|id>
                                                  control a server through the running host
         """;
@@ -33,6 +35,7 @@ internal static class Cli
                 "list" => List(),
                 "add" => Add(args),
                 "install" => await InstallAsync(args),
+                "autoupdate" => AutoUpdate(args),
                 "start" or "stop" or "restart" => await ControlAsync(cmd, args),
                 _ => Help()
             };
@@ -134,6 +137,29 @@ internal static class Cli
         return 0;
     }
 
+
+    private static int AutoUpdate(string[] args)
+    {
+        var config = new ConfigService();
+        var servers = config.LoadServers();
+        var rust = servers.Where(s => s.GameId.Equals("rust", StringComparison.OrdinalIgnoreCase)).ToList();
+        var server = Resolve(rust, args.Skip(1).FirstOrDefault());
+        var mode = args.Skip(2).FirstOrDefault()?.ToLowerInvariant();
+        if (mode is not ("on" or "off")) throw new InvalidOperationException("Say 'on' or 'off', for example: highpop-server autoupdate \"My Rust\" on --warn 10");
+
+        server.AutoUpdate = mode == "on";
+        if (int.TryParse(Option(args, "--every"), out var every) && every is >= 5 and <= 1440) server.AutoUpdateIntervalMin = every;
+        if (int.TryParse(Option(args, "--warn"), out var warn)) server.AutoUpdateWarningMinutes = ServerMaintenancePolicy.ClampUpdateWarningMinutes(warn);
+        if (args.Contains("--start-without-framework")) server.AutoUpdateStartWithoutFramework = true;
+        config.SaveServers(servers);
+
+        Console.WriteLine(server.AutoUpdate
+            ? $"'{server.DisplayName}': checks for a Rust update every {server.AutoUpdateIntervalMin} min, warns players {server.AutoUpdateWarningMinutes} min before it restarts, " +
+              (server.AutoUpdateStartWithoutFramework ? "and starts even if Oxide or Carbon cannot be restored." : "and stays stopped if Oxide or Carbon cannot be restored.")
+            : $"'{server.DisplayName}': automatic Rust updates are off.");
+        Console.WriteLine("Stop the host before running this, then start it again, so the host does not overwrite the change.");
+        return 0;
+    }
     private static async Task<int> InstallAsync(string[] args)
     {
         using var sp = HostServices.Build();
