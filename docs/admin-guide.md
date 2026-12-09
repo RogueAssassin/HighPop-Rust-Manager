@@ -237,9 +237,9 @@ account.
 
 ## Automatic Rust updates
 
-Turn on **Update Rust automatically when a new build is out** under Automation. HighPop checks Steam every N minutes (default 30) without touching the running server. When the build changes it:
+New servers have **Update Rust automatically when a new build is out** switched on (Automation tab). Servers created before 1.5.4 keep their old setting; turn it on there. HighPop checks Steam every N minutes (default 60) without touching the running server. When the build changes it:
 
-1. warns players in game for the minutes you set (default 5) and asks them to log out safely,
+1. warns players in game for the minutes you set (default 15) and asks them to log out safely,
 2. saves and stops the server,
 3. downloads and validates the update with SteamCMD (taking a backup first if backups are on),
 4. confirms the installed build matches the new one,

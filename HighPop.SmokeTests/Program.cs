@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.3", "application and release metadata report v1.5.3");
+Check(AppInfo.Version == "1.5.4", "application and release metadata report v1.5.4");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1841,6 +1841,7 @@ static int GetFreeTcpPort()
               && !new GameServer().AutoUpdateStartWithoutFramework,
             "the start-without-framework choice is saved and defaults to off");
 Check(RustUpdateService.CooldownAfterFailures(1) == TimeSpan.FromMinutes(30)              && RustUpdateService.CooldownAfterFailures(2) == TimeSpan.FromMinutes(60)              && RustUpdateService.CooldownAfterFailures(9) == TimeSpan.FromHours(6),            "a failed update backs off from 30 minutes up to 6 hours instead of restarting every check");
+Check(new GameServer().AutoUpdate && new GameServer().AutoUpdateIntervalMin == 60 && new GameServer().AutoUpdateWarningMinutes == 15,            "new servers update automatically, check hourly and warn players for 15 minutes");        Check(ServerMaintenancePolicy.GetUpdateCountdownSeconds(15).SequenceEqual(new[] { 900, 600, 300, 180, 60, 30, 10 }),            "a 15 minute warning announces at 15, 10, 5, 3 and 1 minutes and again at 30 and 10 seconds");
         {
             var steamRoot = Path.Combine(root, "steam"); Directory.CreateDirectory(Path.Combine(steamRoot, "steamapps"));
             var record = SteamCmdService.InstallRecordPath(steamRoot, 258550);

@@ -286,7 +286,9 @@ public class SteamCmdService
             captureOutput?.Invoke(e.Data);
             if (!suppressOutput)
             {
-                OutputReceived?.Invoke(serverId, e.Data);
+                // SteamCMD prints hundreds of internal assertion lines while rebuilding depot files; they are not errors.
+                if (!e.Data.Contains("depotreconstruct.cpp", StringComparison.Ordinal))
+                    OutputReceived?.Invoke(serverId, e.Data);
                 if (TryParseProgress(e.Data, out var rawPercent, out var detail))
                 {
                     var mapped = MapProgress(rawPercent, progressStart, Math.Max(progressStart, progressEnd - 2));

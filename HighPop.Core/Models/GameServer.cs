@@ -37,10 +37,10 @@ public class GameServer
     public bool AutoRestart            { get; set; } = true;
     public int  AutoRestartMaxRetries  { get; set; } = 5;    // per 10-min window
     public int  AutoRestartDelaySec    { get; set; } = 10;   // seconds before restart
-    public bool AutoUpdate             { get; set; } = false;
-    public int  AutoUpdateIntervalMin  { get; set; } = 30;   // minutes between update checks
+    public bool AutoUpdate             { get; set; } = true;
+    public int  AutoUpdateIntervalMin  { get; set; } = 60;   // minutes between update checks
     /// <summary>Minutes of in-game notice before a detected Rust update is applied.</summary>
-    public int  AutoUpdateWarningMinutes { get; set; } = 5;
+    public int  AutoUpdateWarningMinutes { get; set; } = 15;
     /// <summary>When the mod framework cannot be restored after an update: start the server anyway (true) or leave it stopped (false).</summary>
     public bool AutoUpdateStartWithoutFramework { get; set; } = false;
     public bool AutoStart              { get; set; } = false;
