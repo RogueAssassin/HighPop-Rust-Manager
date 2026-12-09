@@ -51,6 +51,16 @@ public sealed class RustUpdateService
     private readonly NotificationService _notifications;
     private readonly ModManagerService _mods;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
+    private readonly ConcurrentDictionary<string, (DateTime RetryAfter, int Failures)> _cooldowns = new();
+    private const int InstallAttempts = 3;
+    internal static TimeSpan InstallRetryDelay { get; set; } = TimeSpan.FromSeconds(90);
+
+    /// <summary>
+    /// After a failed update, wait before warning players and restarting again: 30 minutes, doubling to a
+    /// 6 hour ceiling. Otherwise a Steam outage would restart the server every check interval.
+    /// </summary>
+    internal static TimeSpan CooldownAfterFailures(int failures) =>
+        TimeSpan.FromMinutes(Math.Min(360, 30 * Math.Pow(2, Math.Max(0, failures - 1))));
 
     public RustUpdateService(ServerManagerService manager, SteamCmdService steam, BackupService backup,
         NotificationService notifications, ModManagerService mods)
@@ -197,6 +207,13 @@ public sealed class RustUpdateService
                 return new(UpdateOutcome.Current, $"Build {installed} is current.");
             }
 
+            if (!options.OperatorRequested && _cooldowns.TryGetValue(server.Id, out var cooldown) && DateTime.UtcNow < cooldown.RetryAfter)
+            {
+                Log($"[AutoUpdate] Build {latest} is out, but the last update attempt failed. Next automatic attempt at " +
+                    $"{cooldown.RetryAfter.ToLocalTime():HH:mm}. Use Update to try now.");
+                return new(UpdateOutcome.Deferred, "Waiting after a failed update.");
+            }
+
             Log($"[AutoUpdate] Rust update found: build {installed} to {latest}.", ConsoleMessageType.Warning);
             var framework = DetectFramework(server.InstallPath);
 
@@ -218,16 +235,39 @@ public sealed class RustUpdateService
             await _manager.StopAsync(server, "Automatic SteamCMD update cycle", LifecycleInitiator.UpdateWorkflow);
             var stoppedGeneration = server.LifecycleGeneration;
 
-            Log("[AutoUpdate] Step 2/5: downloading and validating the update.");
-            var filesOk = await InstallFilesAsync(server, plugin, options);
-            var after = plugin.GetSteamInstalledBuildId(server);
-            var confirmed = filesOk
-                && string.Equals(after, latest, StringComparison.Ordinal)
-                && File.Exists(Path.Combine(server.InstallPath, plugin.Executable));
+            // Steam sometimes refuses a fresh build for a few minutes ("Access Denied" on the manifest while the
+            // CDN catches up), so retry before giving up and bringing the old build back.
+            bool confirmed = false;
+            string? after = null;
+            for (var attempt = 1; attempt <= InstallAttempts; attempt++)
+            {
+                Log(attempt == 1
+                    ? "[AutoUpdate] Step 2/5: downloading and validating the update."
+                    : $"[AutoUpdate] Step 2/5: download attempt {attempt} of {InstallAttempts}.");
+                var filesOk = await InstallFilesAsync(server, plugin, options);
+                after = plugin.GetSteamInstalledBuildId(server);
+                confirmed = filesOk
+                    && string.Equals(after, latest, StringComparison.Ordinal)
+                    && File.Exists(Path.Combine(server.InstallPath, plugin.Executable));
+                if (confirmed || attempt == InstallAttempts) break;
+                Log($"[AutoUpdate] The download did not complete. Trying again in {InstallRetryDelay.TotalSeconds:0} seconds.",
+                    ConsoleMessageType.Warning);
+                await Task.Delay(InstallRetryDelay);
+            }
             Log(confirmed
                 ? $"[AutoUpdate] Step 3/5: verified. Build {after} is installed."
                 : $"[AutoUpdate] Step 3/5: the new build was not confirmed (installed: {after ?? "unknown"}, expected {latest}).",
                 confirmed ? ConsoleMessageType.System : ConsoleMessageType.Warning);
+
+            if (confirmed)
+                _cooldowns.TryRemove(server.Id, out _);
+            else
+            {
+                var failures = (_cooldowns.TryGetValue(server.Id, out var previous) ? previous.Failures : 0) + 1;
+                var wait = CooldownAfterFailures(failures);
+                _cooldowns[server.Id] = (DateTime.UtcNow + wait, failures);
+                Log($"[AutoUpdate] Not trying again automatically for {wait.TotalMinutes:0} minutes.", ConsoleMessageType.Warning);
+            }
 
             var frameworkUsable = true;
             if (confirmed)

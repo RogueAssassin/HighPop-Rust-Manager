@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.1", "application and release metadata report v1.5.1");
+Check(AppInfo.Version == "1.5.2", "application and release metadata report v1.5.2");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1840,6 +1840,7 @@ static int GetFreeTcpPort()
         Check(Newtonsoft.Json.JsonConvert.DeserializeObject<GameServer>(json)!.AutoUpdateStartWithoutFramework
               && !new GameServer().AutoUpdateStartWithoutFramework,
             "the start-without-framework choice is saved and defaults to off");
+Check(RustUpdateService.CooldownAfterFailures(1) == TimeSpan.FromMinutes(30)              && RustUpdateService.CooldownAfterFailures(2) == TimeSpan.FromMinutes(60)              && RustUpdateService.CooldownAfterFailures(9) == TimeSpan.FromHours(6),            "a failed update backs off from 30 minutes up to 6 hours instead of restarting every check");
     }
     finally { try { Directory.Delete(root, true); } catch { } }
 }

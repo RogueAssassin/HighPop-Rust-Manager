@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2
+
+- **A failed Rust download no longer sends the server straight back, or restarts it every check.** If Steam refuses the update (for example "Access Denied" on a brand-new build), HighPop retries the download three times, 90 seconds apart, before starting the previous build again. After a failed update it waits 30 minutes, doubling to a 6 hour ceiling, before warning players again; the Update button still tries immediately.
+- Advanced metadata to v1.5.2.
+
 ## 1.5.1
 
 - **Fixes automatic Rust updates never detecting a new build.** Steam lists a block named `public` under the depots before the real branch, and HighPop read that one and found no build ID, so the update check always gave up ("Could not read both the installed and the current Rust build"). It now finds the real build ID. The message also says which side could not be read.
