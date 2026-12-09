@@ -145,8 +145,59 @@ public class SteamCmdService
         var branchArg = string.IsNullOrEmpty(branch) ? "" : $" -beta {branch}";
 
         var args = $"+force_install_dir \"{installPath}\" {loginArg} +app_update {appId}{branchArg} validate +quit";
-        await RunAsync(serverId, args, throwOnSteamError: true,
-            progressStart: 10, progressEnd: 100);
+        try
+        {
+            await RunAsync(serverId, args, throwOnSteamError: true, progressStart: 10, progressEnd: 100);
+        }
+        catch (InvalidOperationException) when (TryResetInstallRecord(installPath, appId, out var backup))
+        {
+            // Steam updates by comparing against the manifests recorded in appmanifest_<id>.acf. Once Valve
+            // retires those old manifests ("Access Denied", state 0x426) the update can never start, while a
+            // clean install works. Without the record SteamCMD re-verifies the files already on disk and
+            // downloads only what differs, so retry once that way and put the record back if it still fails.
+            OutputReceived?.Invoke(serverId,
+                "[HighPop] Steam rejected the update against the old install record. Resetting it and re-verifying the files...");
+            try
+            {
+                await RunAsync(serverId, args, throwOnSteamError: true, progressStart: 10, progressEnd: 100);
+                try { File.Delete(backup); } catch { }
+            }
+            catch
+            {
+                RestoreInstallRecord(installPath, appId, backup);
+                throw;
+            }
+        }
+    }
+
+    internal static string InstallRecordPath(string installPath, int appId) =>
+        Path.Combine(installPath, "steamapps", $"appmanifest_{appId}.acf");
+
+    /// <summary>Moves the install record aside (a copy is kept next to it). False when there is none.</summary>
+    internal static bool TryResetInstallRecord(string installPath, int appId, out string backup)
+    {
+        var record = InstallRecordPath(installPath, appId);
+        backup = record + ".highpop-bak";
+        try
+        {
+            if (!File.Exists(record)) return false;
+            File.Copy(record, backup, overwrite: true);
+            File.Delete(record);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    internal static void RestoreInstallRecord(string installPath, int appId, string backup)
+    {
+        try
+        {
+            var record = InstallRecordPath(installPath, appId);
+            if (!File.Exists(backup)) return;
+            File.Copy(backup, record, overwrite: true); // a failed retry can leave a partial new record behind
+            File.Delete(backup);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>
