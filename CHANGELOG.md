@@ -1,9 +1,9 @@
 # Changelog
 
 ## 1.5.0
-- Advanced metadata to v1.5.0.
 
 - **Automatic Rust updates now work on the headless host as well as the desktop, and put Oxide or Carbon back.** When a new Rust build is out, HighPop warns players in game for the number of minutes you set (asking them to log out), saves and stops the server, downloads and validates the update, confirms the build, reinstalls Oxide or refreshes Carbon (retrying up to three times), checks the framework is detected, then starts the server. Manual Install or update, and `highpop-server install`, restore the framework the same way, so a modded server is never started vanilla after an update. If the framework cannot be restored the server stays stopped and you are notified, unless you tick **Start anyway**. On Linux HighPop cannot update Carbon; it checks Carbon is still present and says so. New `highpop-server autoupdate <server> on|off` command.
+- Advanced metadata to v1.5.0.
 
 ## 1.4.2
 
