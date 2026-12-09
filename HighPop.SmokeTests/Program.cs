@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.2", "application and release metadata report v1.5.2");
+Check(AppInfo.Version == "1.5.3", "application and release metadata report v1.5.3");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1841,6 +1841,19 @@ static int GetFreeTcpPort()
               && !new GameServer().AutoUpdateStartWithoutFramework,
             "the start-without-framework choice is saved and defaults to off");
 Check(RustUpdateService.CooldownAfterFailures(1) == TimeSpan.FromMinutes(30)              && RustUpdateService.CooldownAfterFailures(2) == TimeSpan.FromMinutes(60)              && RustUpdateService.CooldownAfterFailures(9) == TimeSpan.FromHours(6),            "a failed update backs off from 30 minutes up to 6 hours instead of restarting every check");
+        {
+            var steamRoot = Path.Combine(root, "steam"); Directory.CreateDirectory(Path.Combine(steamRoot, "steamapps"));
+            var record = SteamCmdService.InstallRecordPath(steamRoot, 258550);
+            File.WriteAllText(record, "\"buildid\" \"111\"");
+            Check(SteamCmdService.TryResetInstallRecord(steamRoot, 258550, out var recordBackup) && !File.Exists(record) && File.Exists(recordBackup),
+                "a stale Steam install record is moved aside with a backup copy");
+            File.WriteAllText(record, "partial new record");
+            SteamCmdService.RestoreInstallRecord(steamRoot, 258550, recordBackup);
+            Check(File.ReadAllText(record).Contains("111") && !File.Exists(recordBackup),
+                "a failed reset puts the original install record back over any partial one");
+            File.Delete(record);
+            Check(!SteamCmdService.TryResetInstallRecord(steamRoot, 258550, out _), "nothing is reset when there is no install record");
+        }
     }
     finally { try { Directory.Delete(root, true); } catch { } }
 }

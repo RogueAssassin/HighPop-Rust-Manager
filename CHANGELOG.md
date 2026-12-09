@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.3
+
+- **Fixes Rust updates that Steam rejects with "Access Denied" / state 0x426.** When SteamCMD cannot update from the manifests recorded in a server's `appmanifest_258550.acf` (Valve no longer serves the old ones), HighPop now moves that record aside, keeping a backup, and re-verifies the files so only what changed is downloaded. If that also fails, the original record is restored. Applies to automatic updates, Install or update, and `highpop-server install`.
+- Advanced metadata to v1.5.3.
+
 ## 1.5.2
 
 - **A failed Rust download no longer sends the server straight back, or restarts it every check.** If Steam refuses the update (for example "Access Denied" on a brand-new build), HighPop retries the download three times, 90 seconds apart, before starting the previous build again. After a failed update it waits 30 minutes, doubling to a 6 hour ceiling, before warning players again; the Update button still tries immediately.
