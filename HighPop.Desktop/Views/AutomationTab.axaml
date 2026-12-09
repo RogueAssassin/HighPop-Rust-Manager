@@ -53,12 +53,15 @@
             <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Delay before restart (seconds)" /><TextBox Text="{Binding Server.AutoRestartDelaySec}" /></StackPanel>
           </Grid>
           <CheckBox IsChecked="{Binding Server.UpdateOnStart}" Content="Check for a Rust update before each start" Margin="0,0,0,8" />
-          <CheckBox IsChecked="{Binding Server.AutoUpdate}" Content="Safe live update monitoring" Margin="0,0,0,5"
-                    ToolTip.Tip="Checks Steam build IDs without modifying a running server. When an update exists, HighPop warns players, saves, stops, validates, updates, and restarts." />
+          <CheckBox IsChecked="{Binding Server.AutoUpdate}" Content="Update Rust automatically when a new build is out" Margin="0,0,0,5"
+                    ToolTip.Tip="Checks Steam for a new Rust build without touching the running server. When one appears HighPop warns players in game, saves and stops, downloads and validates the update, puts Oxide or Carbon back, then starts the server." />
           <Grid ColumnDefinitions="*,16,*" Margin="20,0,0,12">
             <StackPanel><TextBlock Classes="label" Text="Check every (minutes)" /><TextBox Text="{Binding Server.AutoUpdateIntervalMin}" TextAlignment="Center" /></StackPanel>
-            <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Player warning (minutes)" /><TextBox Text="{Binding Server.AutoUpdateWarningMinutes}" TextAlignment="Center" /></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Warn players for (minutes)" /><TextBox Text="{Binding Server.AutoUpdateWarningMinutes}" TextAlignment="Center" /></StackPanel>
           </Grid>
+          <CheckBox IsChecked="{Binding Server.AutoUpdateStartWithoutFramework}" Margin="20,0,0,4" Content="Start anyway if Oxide or Carbon cannot be restored"
+                    ToolTip.Tip="Off: the server stays stopped and you are notified, so a modded server never comes back up as vanilla." />
+          <TextBlock Classes="note" Margin="20,0,0,12" Text="Steps: warn players, save and stop, download and validate, confirm the build, check Oxide or Carbon, start." />
           <TextBlock Classes="label" Text="Safe Stop timeout" />
           <DockPanel Margin="0,0,0,12">
             <TextBlock Text="seconds (15–600)" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="8,0,0,0" />

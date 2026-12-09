@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.4.2", "application and release metadata report v1.4.2");
+Check(AppInfo.Version == "1.5.0", "application and release metadata report v1.5.0");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1785,6 +1785,57 @@ static int GetFreeTcpPort()
     }
     catch (Exception ex) { Check(false, "Web API default local binding: " + ex.Message); }
     finally { local.Stop(); }
+}
+{
+    // Automatic Rust updates: framework detection, restore decisions, warning text, schedule and persistence.
+    var root = Path.Combine(Path.GetTempPath(), "highpop-update-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        Directory.CreateDirectory(root);
+        Check(RustUpdateService.DetectFramework(root) == ModFramework.None, "an empty server folder is vanilla");
+        var managed = Path.Combine(root, "RustDedicated_Data", "Managed"); Directory.CreateDirectory(managed);
+        File.Copy(typeof(object).Assembly.Location, Path.Combine(managed, "Oxide.Rust.dll"));
+        Check(RustUpdateService.DetectFramework(root) == ModFramework.Oxide, "Oxide is detected from Oxide.Rust.dll");
+        var carbon = Path.Combine(root, "carbon", "managed"); Directory.CreateDirectory(carbon);
+        File.WriteAllText(Path.Combine(carbon, "Carbon.Common.dll"), "x");
+        Check(RustUpdateService.DetectFramework(root) == ModFramework.Conflict, "Oxide plus Carbon is reported as a conflict");
+        File.Delete(Path.Combine(managed, "Oxide.Rust.dll"));
+        Check(RustUpdateService.DetectFramework(root) == ModFramework.Carbon, "Carbon is detected from its managed folder");
+
+        var service = new RustUpdateService(null!, null!, null!, null!, null!);
+        var updServer = new GameServer { InstallPath = root };
+        var log = new List<string>();
+        var vanilla = await service.RestoreFrameworkAsync(updServer, GameRegistry.Get("rust")!, ModFramework.None, (t, _) => log.Add(t));
+        var conflict = await service.RestoreFrameworkAsync(updServer, GameRegistry.Get("rust")!, ModFramework.Conflict, (t, _) => log.Add(t));
+        Check(vanilla.Usable && !conflict.Usable, "a vanilla server restarts, a framework conflict holds the restart");
+        // Retry: with no Rust executable in the folder every Oxide install fails at once, so the retry
+        // count and the final "do not start vanilla" answer can be checked without any network.
+        var waits = 0;
+        var retryService = new RustUpdateService(null!, null!, null!, null!, new ModManagerService());
+        var retried = await retryService.RestoreFrameworkAsync(updServer, GameRegistry.Get("rust")!, ModFramework.Oxide,
+            (t, _) => log.Add(t), attempts: 3, wait: _ => { waits++; return Task.CompletedTask; });
+        Check(!retried.Usable && waits == 2 && log.Count(l => l.Contains("Retrying")) == 2,
+            "a failing Oxide reinstall is retried three times and then reported as not usable");
+        Check(RustUpdateService.BuildWarning("5 minutes").Contains("5 minutes") && RustUpdateService.BuildWarning("30 seconds").Contains("log out"),
+            "the player warning names the countdown and asks players to log out");
+        updServer.GameSpecificSettings["steamBranch"] = "staging";
+        Check(RustUpdateService.ResolveBranch(updServer, GameRegistry.Get("rust")!) == "staging", "a configured Steam branch is used for update checks");
+
+        var now = DateTime.UtcNow;
+        var watched = new GameServer { AutoUpdate = true, AutoUpdateIntervalMin = 30, Status = ServerStatus.Running };
+        Check(RustUpdateWatcher.IsDue(watched, null, now)
+              && !RustUpdateWatcher.IsDue(watched, now.AddMinutes(-10), now)
+              && RustUpdateWatcher.IsDue(watched, now.AddMinutes(-31), now)
+              && !RustUpdateWatcher.IsDue(new GameServer { AutoUpdate = false, Status = ServerStatus.Running }, null, now)
+              && !RustUpdateWatcher.IsDue(new GameServer { AutoUpdate = true, Status = ServerStatus.Stopped }, null, now),
+            "the update watcher checks running servers with automatic updates on, at their own interval");
+
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(new GameServer { AutoUpdateStartWithoutFramework = true });
+        Check(Newtonsoft.Json.JsonConvert.DeserializeObject<GameServer>(json)!.AutoUpdateStartWithoutFramework
+              && !new GameServer().AutoUpdateStartWithoutFramework,
+            "the start-without-framework choice is saved and defaults to off");
+    }
+    finally { try { Directory.Delete(root, true); } catch { } }
 }
 if (failures.Count > 0)
 {

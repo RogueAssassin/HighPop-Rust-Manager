@@ -21,6 +21,9 @@ internal static class HostServices
         s.AddSingleton<UserService>();
         s.AddSingleton<WebApiService>();
         s.AddSingleton<ServerHealthService>();
+        s.AddSingleton<BackupService>();
+        s.AddSingleton<ModManagerService>();
+        s.AddSingleton<RustUpdateService>();
         return s.BuildServiceProvider();
     }
 }

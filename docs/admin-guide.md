@@ -234,3 +234,18 @@ account.
 - Keep the remote API disabled unless it is protected by a trusted LAN, VPN, firewall allow-list, or HTTPS reverse proxy.
 - If you use the Discord bot, add every admin's Discord user ID; the bot refuses all actions until you do.
 
+
+## Automatic Rust updates
+
+Turn on **Update Rust automatically when a new build is out** under Automation. HighPop checks Steam every N minutes (default 30) without touching the running server. When the build changes it:
+
+1. warns players in game for the minutes you set (default 5) and asks them to log out safely,
+2. saves and stops the server,
+3. downloads and validates the update with SteamCMD (taking a backup first if backups are on),
+4. confirms the installed build matches the new one,
+5. reinstalls Oxide, or refreshes Carbon, retrying up to three times, and checks it is detected (Install or update and `highpop-server install` do this too),
+6. starts the server.
+
+If the new build cannot be confirmed, the previous installation is started again. If Oxide or Carbon cannot be restored the server stays stopped and you are notified, so a modded server never comes back as vanilla; tick **Start anyway** to change that. HighPop cannot install Carbon on Linux, so there it only checks Carbon is still present.
+
+The headless host runs the same watcher. Set it up with `highpop-server autoupdate "My Rust" on --every 30 --warn 10` while the host is stopped, then start the host.
