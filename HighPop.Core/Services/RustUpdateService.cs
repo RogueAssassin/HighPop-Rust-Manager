@@ -400,7 +400,7 @@ public sealed class RustUpdateWatcher : IDisposable
     internal static bool IsDue(GameServer server, DateTime? lastCheck, DateTime now)
     {
         if (!server.AutoUpdate || server.Status != ServerStatus.Running) return false;
-        var interval = TimeSpan.FromMinutes(server.AutoUpdateIntervalMin > 0 ? server.AutoUpdateIntervalMin : 30);
+        var interval = TimeSpan.FromMinutes(server.AutoUpdateIntervalMin > 0 ? server.AutoUpdateIntervalMin : 60);
         return lastCheck is null || now - lastCheck.Value >= interval;
     }
 

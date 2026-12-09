@@ -1252,7 +1252,7 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         StopUpdateTimer();
         if (!Server.AutoUpdate || Plugin?.SteamAppId == 0) return;
 
-        int intervalMin = Server.AutoUpdateIntervalMin > 0 ? Server.AutoUpdateIntervalMin : 30;
+        int intervalMin = Server.AutoUpdateIntervalMin > 0 ? Server.AutoUpdateIntervalMin : 60;
         _updateTimer = new System.Timers.Timer(intervalMin * 60_000);
         _updateTimer.Elapsed += async (_, _) => await RunPeriodicUpdateAsync();
         _updateTimer.AutoReset = true;

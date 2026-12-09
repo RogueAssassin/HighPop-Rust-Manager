@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.4
+
+- **Automatic Rust updates are on by default for new servers**, checking every 60 minutes and warning players for 15 minutes before the restart (messages at 15, 10, 5, 3 and 1 minutes, then 30 and 10 seconds). Existing servers keep their current setting.
+- The Steam console no longer fills with SteamCMD's internal `depotreconstruct.cpp` assertion lines during an update.
+- Refreshed the screenshots in the README and docs to the current interface.
+- Advanced metadata to v1.5.4.
+
 ## 1.5.3
 
 - **Fixes Rust updates that Steam rejects with "Access Denied" / state 0x426.** When SteamCMD cannot update from the manifests recorded in a server's `appmanifest_258550.acf` (Valve no longer serves the old ones), HighPop now moves that record aside, keeping a backup, and re-verifies the files so only what changed is downloaded. If that also fails, the original record is restored. Applies to automatic updates, Install or update, and `highpop-server install`.
