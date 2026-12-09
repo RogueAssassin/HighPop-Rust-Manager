@@ -181,20 +181,22 @@ public class SteamCmdService
         if (string.IsNullOrWhiteSpace(appInfo)) return false;
 
         var safeBranch = string.IsNullOrWhiteSpace(branch) ? "public" : branch.Trim();
-        var branchMatch = Regex.Match(
-            appInfo,
-            $"\"{Regex.Escape(safeBranch)}\"\\s*\\{{(?<body>.*?)\\}}",
-            RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        if (!branchMatch.Success) return false;
-
-        var buildMatch = Regex.Match(
-            branchMatch.Groups["body"].Value,
-            "\"buildid\"\\s*\"(?<id>\\d+)\"",
-            RegexOptions.IgnoreCase);
-        if (!buildMatch.Success) return false;
-
-        buildId = buildMatch.Groups["id"].Value;
-        return true;
+        // The name "public" also appears earlier under depots (as a manifest with a gid, size and download,
+        // but no buildid), so take the first block with that name that actually carries a build ID.
+        foreach (Match branchMatch in Regex.Matches(
+                     appInfo,
+                     $"\"{Regex.Escape(safeBranch)}\"\\s*\\{{(?<body>.*?)\\}}",
+                     RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            var buildMatch = Regex.Match(
+                branchMatch.Groups["body"].Value,
+                "\"buildid\"\\s*\"(?<id>\\d+)\"",
+                RegexOptions.IgnoreCase);
+            if (!buildMatch.Success) continue;
+            buildId = buildMatch.Groups["id"].Value;
+            return true;
+        }
+        return false;
     }
 
     public async Task RunAsync(
