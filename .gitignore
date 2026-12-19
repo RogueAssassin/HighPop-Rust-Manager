@@ -51,3 +51,13 @@ snap/local/publish/
 *.snap
 
 .roguekit/
+
+# Source artwork kept locally; the app ships only the files it references
+assets/brand/highpop-banner-master.png
+assets/brand/highpop-master.png
+assets/brand/splash.png
+
+# Local tool settings, secrets and server folders
+.claude/settings.local.json
+.env
+/Servers/
