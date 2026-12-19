@@ -739,7 +739,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 .badge.ok{border-color:#238636;color:#4CB782;background:#0d2116}
 .badge.err{border-color:#B4443F;color:#E5716B;background:#2a0f0f}
 /* Auth */
-.auth-wrap{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 49px)}
+.auth-wrap{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 80px)}
 .auth-card{background:#16191D;border:1px solid #2E343D;border-radius:6px;padding:36px 40px;width:380px}
 .auth-card h2{font-size:18px;margin-bottom:20px}
 .field{margin-bottom:14px}
@@ -865,7 +865,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
   <div class="hdr-title"><img src="/favicon.ico" alt="HighPop" style="height:28px;vertical-align:middle;margin-right:8px"/>Dashboard</div>
   <div class="hdr-right">
     <span id="refreshTxt"></span>
-    <span class="badge" id="conBadge">Connecting…</span>
+    <span class="badge" id="conBadge">Not signed in</span>
   </div>
 </div>
 
@@ -922,7 +922,7 @@ let TOKEN='', refreshIv=null, logOffsets={}, logOpen={};
 // ── Auth ──────────────────────────────────────────────────────────────────
 function connect(){
   TOKEN=(document.getElementById('tokInp').value||'').trim();
-  if(TOKEN){localStorage.setItem('highpop_token',TOKEN);loadAll();}
+  if(TOKEN){localStorage.setItem('highpop_token',TOKEN);document.getElementById('conBadge').textContent='Connecting…';loadAll();}
 }
 (function(){
   const t=localStorage.getItem('highpop_token')||localStorage.getItem('wgs_token');

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.6
+
+- The web dashboard sign-in page no longer scrolls, and shows "Not signed in" until you connect.
+- Advanced metadata to v1.5.6.
+
 ## 1.5.5
 
 - Cleaner interface text: decorative emoji removed from notifications, the console, Discord messages and dialogs; the file browser uses line icons. Discord status dots are kept.
