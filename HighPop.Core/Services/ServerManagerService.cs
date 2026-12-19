@@ -515,7 +515,7 @@ public class ServerManagerService
         {
             var warning = new ConsoleMessage
             {
-                Text = $"[LOG ARCHIVE] ⚠ {logArchive.Error}",
+                Text = $"[LOG ARCHIVE] {logArchive.Error}",
                 Type = ConsoleMessageType.Warning,
             };
             inst0.AddToLog(warning);
@@ -593,7 +593,7 @@ public class ServerManagerService
                 // Could not find free ports — warn and proceed anyway
                 foreach (var r in conflictingPorts)
                 {
-                    var w = new ConsoleMessage { Text = $"[PRE-FLIGHT] ⚠ {r.Message}", Type = ConsoleMessageType.Warning };
+                    var w = new ConsoleMessage { Text = $"[PRE-FLIGHT] {r.Message}", Type = ConsoleMessageType.Warning };
                     inst0.AddToLog(w);
                     LogReceived?.Invoke(server.Id, w);
                 }
@@ -607,7 +607,7 @@ public class ServerManagerService
             {
                 var w = new ConsoleMessage
                 {
-                    Text = $"[PRE-FLIGHT] ⚠ {r.Message} — fix it in Settings or stop whatever else is using that port.",
+                    Text = $"[PRE-FLIGHT] {r.Message} — fix it in Settings or stop whatever else is using that port.",
                     Type = ConsoleMessageType.Warning
                 };
                 inst0.AddToLog(w);

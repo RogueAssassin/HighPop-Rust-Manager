@@ -105,7 +105,7 @@ public class DiscordBotService : IDisposable
         // enable its private administrator board later while HighPop is already running.
         _statusLoop  = Task.Run(() => StatusUpdateLoop(_cts.Token));
         _gatewayLoop = Task.Run(() => GatewayLoop(_cts.Token));
-        StatusChanged?.Invoke("✅ Discord bot started");
+        StatusChanged?.Invoke("Discord bot started");
     }
 
     private static void LoadMessageIds(string file, Dictionary<string, string> target)
@@ -136,7 +136,7 @@ public class DiscordBotService : IDisposable
         _loop = null;
         _statusLoop = null;
         _gatewayLoop = null;
-        StatusChanged?.Invoke("⛔ Discord bot stopped");
+        StatusChanged?.Invoke("Discord bot stopped");
     }
 
     public void ApplySettings(NotificationSettings settings)
@@ -159,7 +159,7 @@ public class DiscordBotService : IDisposable
         {
             Start();
             if (string.IsNullOrWhiteSpace(AllowedUserIds))
-                StatusChanged?.Invoke("⚠ No Discord admin user IDs are set. Buttons and commands are refused " +
+                StatusChanged?.Invoke("No Discord admin user IDs are set. Buttons and commands are refused " +
                                       "until you add your user ID in Settings → Discord Remote Control Bot.");
         }
     }
@@ -181,7 +181,7 @@ public class DiscordBotService : IDisposable
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
             {
-                StatusChanged?.Invoke($"⚠ Bot error: {ex.Message}");
+                StatusChanged?.Invoke($"Bot error: {ex.Message}");
                 await Task.Delay(15000, ct); // back off on error
             }
         }
@@ -334,7 +334,7 @@ public class DiscordBotService : IDisposable
         var reason = resp.StatusCode == System.Net.HttpStatusCode.Forbidden
             ? "missing permissions — check the bot can View Channel and Send Messages there"
             : detail;
-        StatusChanged?.Invoke($"⚠ Discord {kind} board {action} failed for {key}: {(int)resp.StatusCode} {resp.StatusCode} — {reason}");
+        StatusChanged?.Invoke($"Discord {kind} board {action} failed for {key}: {(int)resp.StatusCode} {resp.StatusCode} — {reason}");
     }
 
     private static object BuildStatusEmbed(List<Models.GameServer> servers)
@@ -419,7 +419,7 @@ public class DiscordBotService : IDisposable
                 // This connection is what makes button clicks (Wake/admin) work at all — if it can't
                 // stay up, every button silently shows "This interaction failed" in Discord with no
                 // clue why, so surface it instead of swallowing it.
-                StatusChanged?.Invoke($"⚠ Discord gateway connection lost: {ex.GetType().Name}: {ex.Message}");
+                StatusChanged?.Invoke($"Discord gateway connection lost: {ex.GetType().Name}: {ex.Message}");
             }
             if (ct.IsCancellationRequested) break;
             try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { break; } // reconnect backoff
@@ -454,7 +454,7 @@ public class DiscordBotService : IDisposable
                     result = await ws.ReceiveAsync(buffer, ct);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
-                        StatusChanged?.Invoke($"⚠ Discord gateway closed by server (status {ws.CloseStatus}, \"{ws.CloseStatusDescription}\") — reconnecting...");
+                        StatusChanged?.Invoke($"Discord gateway closed by server (status {ws.CloseStatus}, \"{ws.CloseStatusDescription}\") — reconnecting...");
                         return;
                     }
                     ms.Write(buffer, 0, result.Count);
@@ -479,15 +479,15 @@ public class DiscordBotService : IDisposable
                         await SendHeartbeatAsync(ws, ct);
                         break;
                     case 7:  // Reconnect requested
-                        StatusChanged?.Invoke("⚠ Discord gateway requested a reconnect — reconnecting...");
+                        StatusChanged?.Invoke("Discord gateway requested a reconnect — reconnecting...");
                         return; // drop and let GatewayLoop reconnect fresh
                     case 9:  // Invalid session — usually a bad/expired Bot Token
-                        StatusChanged?.Invoke("⚠ Discord gateway session invalid (check the Bot Token) — reconnecting...");
+                        StatusChanged?.Invoke("Discord gateway session invalid (check the Bot Token) — reconnecting...");
                         return;
                     case 0:  // Dispatch
                         var t = msg["t"]?.ToString();
                         if (t == "READY")
-                            StatusChanged?.Invoke("✅ Discord gateway connected (buttons are live)");
+                            StatusChanged?.Invoke("Discord gateway connected (buttons are live)");
                         else if (t == "INTERACTION_CREATE")
                             _ = HandleInteractionAsync(msg["d"] as JObject, ct);
                         break;
@@ -558,7 +558,7 @@ public class DiscordBotService : IDisposable
         try { await HandleInteractionCoreAsync(interaction, ct); }
         catch (Exception ex)
         {
-            StatusChanged?.Invoke($"⚠ Discord button handling failed: {ex.GetType().Name}: {ex.Message}");
+            StatusChanged?.Invoke($"Discord button handling failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -649,12 +649,12 @@ public class DiscordBotService : IDisposable
                 // explanation — surface the actual reason instead of swallowing it.
                 var detail = "";
                 try { detail = await resp.Content.ReadAsStringAsync(ct); } catch { }
-                StatusChanged?.Invoke($"⚠ Discord button ack failed: {(int)resp.StatusCode} {resp.StatusCode} — {detail}");
+                StatusChanged?.Invoke($"Discord button ack failed: {(int)resp.StatusCode} {resp.StatusCode} — {detail}");
             }
         }
         catch (Exception ex)
         {
-            StatusChanged?.Invoke($"⚠ Discord button ack failed: {ex.GetType().Name}: {ex.Message}");
+            StatusChanged?.Invoke($"Discord button ack failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -717,11 +717,11 @@ public class DiscordBotService : IDisposable
                 "help"    => BuildHelp(),
                 "status"  => BuildStatus(),
                 "list"    => BuildStatus(),
-                "start"   => await RunServerAction(args, StartServer,   "▶️ Starting",   "start"),
-                "stop"    => await RunServerAction(args, StopServer,    "⏹ Stopping",    "stop"),
-                "restart" => await RunServerAction(args, RestartServer, "🔄 Restarting", "restart"),
-                "update"  => await RunServerAction(args, UpdateServer,  "🔄 Updating",   "update"),
-                "backup"  => await RunServerAction(args, BackupServer,  "💾 Backing up", "backup"),
+                "start"   => await RunServerAction(args, StartServer,   "Starting",   "start"),
+                "stop"    => await RunServerAction(args, StopServer,    "Stopping",    "stop"),
+                "restart" => await RunServerAction(args, RestartServer, "Restarting", "restart"),
+                "update"  => await RunServerAction(args, UpdateServer,  "Updating",   "update"),
+                "backup"  => await RunServerAction(args, BackupServer,  "Backing up", "backup"),
                 "cmd"     => await RunConsoleCmd(args),
                 _         => $"❓ Unknown command `{command}`. Type `{CommandPrefix}help`."
             };
@@ -775,12 +775,12 @@ public class DiscordBotService : IDisposable
         if (args.Length == 0)
             return $"Usage: `{CommandPrefix}{cmdName} <server name>`";
         if (action == null)
-            return "⚠ Action not wired up.";
+            return "Action not wired up.";
 
         var name = string.Join(" ", args);
         var srv  = FindServer(name);
         if (srv == null)
-            return $"❌ Server not found: `{name}`\nUse `{CommandPrefix}status` to see server names.";
+            return $"Server not found: `{name}`\nUse `{CommandPrefix}status` to see server names.";
 
         await action(srv.Id);
         return $"{verb} **{srv.DisplayName}**...";
@@ -802,7 +802,7 @@ public class DiscordBotService : IDisposable
             return $"Usage: `{CommandPrefix}cmd <server name> :: <command>`";
         var srv  = FindServer(name);
         if (srv == null)
-            return $"❌ Server not found: `{name}`";
+            return $"Server not found: `{name}`";
 
         if (SendCmd != null)
             await SendCmd(srv.Id, cmd);

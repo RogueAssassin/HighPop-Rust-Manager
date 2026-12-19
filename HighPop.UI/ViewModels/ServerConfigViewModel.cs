@@ -109,7 +109,7 @@ public partial class ServerConfigViewModel : BaseViewModel
         var backup = _presets.ApplyPreset(Server, SelectedPreset);
         if (backup == null)
         {
-            AppendLog($"[HighPop] ⚠ Config file not found: {SelectedPreset.ConfigFile}", ConsoleMessageType.Warning);
+            AppendLog($"[HighPop] Config file not found: {SelectedPreset.ConfigFile}", ConsoleMessageType.Warning);
             return;
         }
 

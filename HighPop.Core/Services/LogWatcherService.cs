@@ -62,7 +62,7 @@ public class LogWatcherService
         switch (rule.Action)
         {
             case LogWatchAction.Restart:
-                await _notifications.NotifyAsync($"⚠ Log Watch — {server.DisplayName}",
+                await _notifications.NotifyAsync($"Log Watch — {server.DisplayName}",
                     $"Restarting server. Keyword: `{rule.Keyword}`\nLine: `{line.Trim()}`", "#D29922");
                 await _manager.StopAsync(server, $"Log watcher restart triggered by \"{rule.Keyword}\"",
                     LifecycleInitiator.LogRule);
@@ -76,7 +76,7 @@ public class LogWatcherService
                 break;
 
             case LogWatchAction.Stop:
-                await _notifications.NotifyAsync($"⚠ Log Watch — {server.DisplayName}",
+                await _notifications.NotifyAsync($"Log Watch — {server.DisplayName}",
                     $"Stopping server. Keyword: `{rule.Keyword}`\nLine: `{line.Trim()}`", "#DA3633");
                 await _manager.StopAsync(server, $"Log watcher stop triggered by \"{rule.Keyword}\"",
                     LifecycleInitiator.LogRule);

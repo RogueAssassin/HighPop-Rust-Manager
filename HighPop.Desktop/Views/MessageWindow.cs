@@ -52,18 +52,10 @@ internal static class MessageWindow
                 break;
         }
 
-        var glyph = image switch
-        {
-            DialogImage.Warning => "⚠",
-            DialogImage.Error => "✖",
-            DialogImage.Question => "?",
-            DialogImage.Information => "ℹ",
-            _ => string.Empty,
-        };
         var body = new StackPanel { Spacing = 16, Margin = new Thickness(20) };
         body.Children.Add(new TextBlock
         {
-            Text = glyph.Length > 0 ? $"{glyph}  {text}" : text,
+            Text = text,
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(buttonRow);

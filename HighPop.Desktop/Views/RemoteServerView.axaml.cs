@@ -12,14 +12,17 @@ public partial class RemoteServerView : UserControl
     public RemoteServerView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => Attach();
+        // Follow the log only while on screen: the view model outlives this control.
+        DataContextChanged += (_, _) => Attach(DataContext);
+        AttachedToVisualTree += (_, _) => Attach(DataContext);
+        DetachedFromVisualTree += (_, _) => Attach(null);
     }
 
     /// <summary>Follows the newest console line of the selected remote server.</summary>
-    private void Attach()
+    private void Attach(object? context)
     {
         if (_server != null) _server.Log.CollectionChanged -= OnLogChanged;
-        _server = DataContext as RemoteServerViewModel;
+        _server = context as RemoteServerViewModel;
         if (_server != null)
         {
             _server.Log.CollectionChanged += OnLogChanged;

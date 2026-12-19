@@ -533,7 +533,7 @@ public partial class MainViewModel : BaseViewModel
         {
             var color = pred.Severity >= 2 ? "#F85149" : "#D29922";
             _ = _notifications.NotifyAsync(
-                $"⚠ Crash predicted: {pred.ServerName}",
+                $"Crash predicted: {pred.ServerName}",
                 $"{pred.Reason}\nSeverity: {(pred.Severity >= 2 ? "Critical" : "Warning")}",
                 color);
         }
@@ -697,8 +697,8 @@ public partial class MainViewModel : BaseViewModel
         else
         {
             WgsUpdateCheckResult = string.IsNullOrWhiteSpace(latest)
-                ? "⚠️ Could not reach the release service — try again shortly"
-                : $"✅ {AppInfo.VersionDisplay} is the latest version";
+                ? "Could not reach the release service — try again shortly"
+                : $"{AppInfo.VersionDisplay} is the latest version";
         }
     }
 
@@ -734,7 +734,7 @@ public partial class MainViewModel : BaseViewModel
                 "Download it now from:\nhttps://dotnet.microsoft.com/download/dotnet/10.0\n\n" +
                 "Install .NET 10 Desktop Runtime (Windows x64), then come back and update.\n\n" +
                 "Do you want to open the download page now?",
-                "⚠️ .NET 10 Required",
+                ".NET 10 Required",
                 DialogButtons.YesNo,
                 DialogImage.Warning);
 

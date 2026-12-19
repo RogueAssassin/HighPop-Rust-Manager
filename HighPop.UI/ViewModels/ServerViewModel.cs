@@ -774,7 +774,7 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
             OnPropertyChanged(nameof(InstalledVersionText));
             AppendLog("[HighPop] " + Loc.InstallDone, ConsoleMessageType.System);
             AddActionLog("Install/update completed");
-            await _notifications.NotifyAsync($"✅ {Server.DisplayName} {Loc.InstallDone}", Plugin.GameName, "#3FB950");
+            await _notifications.NotifyAsync($"{Server.DisplayName} {Loc.InstallDone}", Plugin.GameName, "#3FB950");
         }
         catch (FileNotFoundException ex)
         {
@@ -1922,12 +1922,12 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         if (totalBytes < ServerHygieneService.RunawayLogWarningBytes) return;
         if (Interlocked.Exchange(ref _runawayLogWarned, 1) != 0) return;
 
-        var text = $"[HighPop] ⚠ This server's logs are {totalBytes / (1024.0 * 1024 * 1024):F1} GB. " +
+        var text = $"[HighPop] This server's logs are {totalBytes / (1024.0 * 1024 * 1024):F1} GB. " +
                    $"Largest: {largest} ({largestBytes / (1024.0 * 1024 * 1024):F1} GB). " +
                    "Something is printing in a loop, usually a plugin; read the end of that file to find it. " +
                    "On the next start HighPop keeps only the last 64 MB of each oversized log.";
         EnqueueConsoleMessage(new ConsoleMessage { Text = text, Type = ConsoleMessageType.Warning, Source = "HighPop" });
-        _ = _notifications.NotifyAsync($"⚠ {Server.DisplayName}: log files are growing fast", text, "#D29922");
+        _ = _notifications.NotifyAsync($"{Server.DisplayName}: log files are growing fast", text, "#D29922");
     }
 
     /// <summary>
@@ -2055,7 +2055,7 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         UiDispatcher.Post(StopPerfMonitoring);
         StopUpdateTimer();
         _ = _notifications.NotifyAsync(
-            $"⛔ {Server.DisplayName} — Auto-restart disabled",
+            $"{Server.DisplayName} — Auto-restart disabled",
             $"Server crashed too many times. Manual restart required.",
             "#F85149");
     }

@@ -156,12 +156,12 @@ public class ServerHealthService : IDisposable
 
     private async Task TriggerFreezeActionAsync(GameServer server)
     {
-        var msg = $"⚠ **Server freeze detected** — **{server.DisplayName}** is not responding to health checks.";
+        var msg = $"**Server freeze detected** — **{server.DisplayName}** is not responding to health checks.";
 
         if (_config.HealthCheckAction == HealthCheckAction.Restart)
         {
             msg += " Restarting automatically.";
-            await _notifications.NotifyAsync($"🔄 Health Check — {server.DisplayName}", msg, "#D29922");
+            await _notifications.NotifyAsync($"Health Check — {server.DisplayName}", msg, "#D29922");
             await _manager.StopAsync(server, "Health check detected an unresponsive WebRCON listener",
                 LifecycleInitiator.HealthCheck);
             var stoppedGeneration = server.LifecycleGeneration;

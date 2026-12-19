@@ -95,14 +95,14 @@ public partial class ServerModsViewModel : BaseViewModel
                 UiDispatcher.Post(() => ModStatusText = $"[{x.pct}%] {x.msg}"));
 
             await _mods.InstallOxideAsync(Plugin, Server.InstallPath, progress);
-            AppendLog("[Mods] ✅ Oxide installed successfully.", ConsoleMessageType.System);
+            AppendLog("[Mods] Oxide installed successfully.", ConsoleMessageType.System);
             AddActionLog("Oxide / uMod installed or updated");
             RefreshInstalledPlugins();
         }
         catch (Exception ex)
         {
-            AppendLog($"[Mods] ❌ {ex.Message}", ConsoleMessageType.Error);
-            UiDispatcher.Post(() => ModStatusText = $"❌ {ex.Message}");
+            AppendLog($"[Mods] {ex.Message}", ConsoleMessageType.Error);
+            UiDispatcher.Post(() => ModStatusText = ex.Message);
         }
         finally { ModBusy = false; }
     }
@@ -128,14 +128,14 @@ public partial class ServerModsViewModel : BaseViewModel
             var progress = new Progress<(int pct, string msg)>(x =>
                 UiDispatcher.Post(() => ModStatusText = $"[{x.pct}%] {x.msg}"));
             await _mods.InstallCarbonAsync(Server.InstallPath, progress);
-            AppendLog("[Mods] ✅ Carbon installed successfully.", ConsoleMessageType.System);
+            AppendLog("[Mods] Carbon installed successfully.", ConsoleMessageType.System);
             AddActionLog("Carbon installed or updated");
             RefreshInstalledPlugins();
         }
         catch (Exception ex)
         {
-            AppendLog($"[Mods] ❌ {ex.Message}", ConsoleMessageType.Error);
-            UiDispatcher.Post(() => ModStatusText = $"❌ {ex.Message}");
+            AppendLog($"[Mods] {ex.Message}", ConsoleMessageType.Error);
+            UiDispatcher.Post(() => ModStatusText = ex.Message);
         }
         finally { ModBusy = false; }
     }
@@ -164,14 +164,14 @@ public partial class ServerModsViewModel : BaseViewModel
             var frameworks = string.Join(" + ", ModManagerService.GetRogueRustInstallTargets(Server.InstallPath)
                 .Select(target => target.Framework));
             RogueRustStatus = $"Installed {version} · {RogueRustChannel} · {frameworks}";
-            AppendLog($"[Mods] ✅ RogueRust {version} ({RogueRustChannel}) installed for {frameworks} and SHA-256 verified.", ConsoleMessageType.System);
+            AppendLog($"[Mods] RogueRust {version} ({RogueRustChannel}) installed for {frameworks} and SHA-256 verified.", ConsoleMessageType.System);
             AddActionLog($"RogueRust {version} ({RogueRustChannel}) installed or updated");
             RefreshInstalledPlugins();
         }
         catch (Exception ex)
         {
-            AppendLog($"[Mods] ❌ RogueRust: {ex.Message}", ConsoleMessageType.Error);
-            ModStatusText = $"❌ {ex.Message}";
+            AppendLog($"[Mods] RogueRust: {ex.Message}", ConsoleMessageType.Error);
+            ModStatusText = ex.Message;
         }
         finally { ModBusy = false; }
     }
@@ -279,18 +279,18 @@ public partial class ServerModsViewModel : BaseViewModel
             ModStatusText = $"Downloading {plugin.FileName} from {RogueGamingEndpoints.PluginsHost}…";
             var version = await _pluginCatalog.InstallAsync(plugin, Server.InstallPath);
             var requiresExtension = ModManagerService.GetInstalledRogueRustVersion(Server.InstallPath) == null;
-            ModStatusText = $"✅ {plugin.Name} v{version} installed to {paths.Framework} plugins." +
+            ModStatusText = $"{plugin.Name} v{version} installed to {paths.Framework} plugins." +
                             (IsRunning ? " The framework hot-loads it; no restart is needed." : string.Empty) +
                             (requiresExtension ? " Note: RogueRust plugins need the RogueRust extension installed." : string.Empty);
-            AppendLog($"[Mods] ✅ {plugin.FileName} v{version} installed from {RogueGamingEndpoints.PluginsHost}.",
+            AppendLog($"[Mods] {plugin.FileName} v{version} installed from {RogueGamingEndpoints.PluginsHost}.",
                 ConsoleMessageType.System);
             AddActionLog($"RogueRust plugin {plugin.Name} v{version} installed or updated");
             RefreshInstalledPlugins();
         }
         catch (Exception ex)
         {
-            AppendLog($"[Mods] ❌ {plugin.FileName}: {ex.Message}", ConsoleMessageType.Error);
-            ModStatusText = $"❌ {ex.Message}";
+            AppendLog($"[Mods] {plugin.FileName}: {ex.Message}", ConsoleMessageType.Error);
+            ModStatusText = ex.Message;
         }
         finally { ModBusy = false; }
     }
@@ -345,19 +345,18 @@ public partial class ServerModsViewModel : BaseViewModel
                 {
                     var version = await _pluginCatalog.InstallAsync(plugin, Server.InstallPath);
                     updated.Add($"{plugin.Name} v{version}");
-                    AppendLog($"[Mods] ✅ {plugin.FileName} updated to v{version}.", ConsoleMessageType.System);
+                    AppendLog($"[Mods] {plugin.FileName} updated to v{version}.", ConsoleMessageType.System);
                 }
                 catch (Exception ex)
                 {
                     failed.Add(plugin.Name);
-                    AppendLog($"[Mods] ❌ {plugin.FileName}: {ex.Message}", ConsoleMessageType.Error);
+                    AppendLog($"[Mods] {plugin.FileName}: {ex.Message}", ConsoleMessageType.Error);
                 }
             }
 
             if (updated.Count > 0)
                 AddActionLog($"RogueRust plugins updated: {string.Join(", ", updated)}");
-            ModStatusText = (failed.Count == 0 ? "✅ " : "⚠ ") +
-                            $"Updated {updated.Count} of {pending.Count} plugin(s)." +
+            ModStatusText = $"Updated {updated.Count} of {pending.Count} plugin(s)." +
                             (failed.Count > 0 ? $" Failed: {string.Join(", ", failed)} (see the console)." : string.Empty) +
                             (updated.Count > 0 && IsRunning ? " The framework hot-loads them; no restart is needed." : string.Empty);
         }

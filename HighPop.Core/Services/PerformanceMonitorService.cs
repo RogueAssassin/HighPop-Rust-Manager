@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace HighPop.Services;
 
-public class ProcessMonitor
+public class ProcessMonitor : IDisposable
 {
     private readonly int _pid;
     private Process? _proc;
@@ -18,6 +18,12 @@ public class ProcessMonitor
         _proc        = Process.GetProcessById(pid);
         _lastCpu     = _proc.TotalProcessorTime;
         _lastCpuTime = DateTime.UtcNow;
+    }
+
+    public void Dispose()
+    {
+        _proc?.Dispose();
+        _proc = null;
     }
 
     public void Sample()
@@ -61,11 +67,19 @@ public class PerformanceMonitorService : IDisposable
 
     public void Track(string serverId, int pid)
     {
-        try { _monitors[serverId] = new ProcessMonitor(pid); }
+        try
+        {
+            var next = new ProcessMonitor(pid);
+            Untrack(serverId);
+            _monitors[serverId] = next;
+        }
         catch { }
     }
 
-    public void Untrack(string serverId) => _monitors.TryRemove(serverId, out _);
+    public void Untrack(string serverId)
+    {
+        if (_monitors.TryRemove(serverId, out var monitor)) monitor.Dispose();
+    }
 
     public ProcessMonitor? Get(string serverId)
         => _monitors.TryGetValue(serverId, out var m) ? m : null;
@@ -87,5 +101,6 @@ public class PerformanceMonitorService : IDisposable
     {
         _timer.Stop();
         _timer.Dispose();
+        foreach (var id in _monitors.Keys) Untrack(id);
     }
 }
