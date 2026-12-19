@@ -55,7 +55,7 @@ public partial class SettingsViewModel : BaseViewModel
     [ObservableProperty] private int    _webApiPort    = 8765;
     [ObservableProperty] private string _webApiToken   = string.Empty;
     [ObservableProperty] private string _webApiStatus  = string.Empty;
-    public bool WebApiStatusIsWarning => WebApiStatus.StartsWith("⚠");
+    public bool WebApiStatusIsWarning => WebApiStatus.StartsWith("Failed");
     public bool WebApiIsRunning       => WebApiEnabled && _webApi.IsRunning;
 
     // ── Slave / Remote Control ────────────────────────────────────────────────
@@ -287,7 +287,7 @@ public partial class SettingsViewModel : BaseViewModel
             }
             catch (Exception ex)
             {
-                WebApiStatus = $"⚠ Failed: {ex.Message}";
+                WebApiStatus = $"Failed: {ex.Message}";
                 Dialogs.Show($"Settings were saved, but remote access could not start:\n\n{ex.Message}",
                     "HighPop — Remote access", DialogButtons.OK, DialogImage.Warning);
             }

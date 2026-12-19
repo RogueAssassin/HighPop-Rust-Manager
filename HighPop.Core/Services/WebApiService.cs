@@ -246,7 +246,7 @@ public class WebApiService : IDisposable
             if (!DashboardEnabled)
             {
                 resp.StatusCode = 403;
-                await SendHtml(resp, "<html><body style='font-family:sans-serif;background:#0d1117;color:#8b949e;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><p>Web dashboard is disabled. Enable it in HighPop Settings → Web Remote Control.</p></body></html>");
+                await SendHtml(resp, "<html><body style='font-family:sans-serif;background:#111316;color:#9299A4;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><p>Web dashboard is disabled. Enable it in HighPop Settings → Web Remote Control.</p></body></html>");
                 return;
             }
             await SendHtml(resp, BuildUiHtml());
@@ -260,7 +260,7 @@ public class WebApiService : IDisposable
         {
             if (!DashboardEnabled) { resp.StatusCode = 403; resp.Close(); return; }
             var srv = GetServers?.Invoke().FirstOrDefault(s => s.Id == statusMatch.Groups[1].Value);
-            if (srv == null) { resp.StatusCode = 404; await SendHtml(resp, "<html><body style='background:#0d1117;color:#8b949e;font-family:sans-serif'>Server not found.</body></html>"); return; }
+            if (srv == null) { resp.StatusCode = 404; await SendHtml(resp, "<html><body style='background:#111316;color:#9299A4;font-family:sans-serif'>Server not found.</body></html>"); return; }
             await SendHtml(resp, BuildStatusHtml(srv));
             return;
         }
@@ -668,18 +668,18 @@ public class WebApiService : IDisposable
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <title>{{Esc(srv.DisplayName)}} — Server Status</title>
 <style>
-body{font-family:-apple-system,Segoe UI,sans-serif;background:#0d1117;color:#c9d1d9;margin:0;padding:40px 16px;display:flex;justify-content:center}
-.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:28px 32px;max-width:420px;width:100%}
-h1{font-size:20px;margin:0 0 4px;color:#f0f6fc}
-.sub{color:#8b949e;font-size:13px;margin-bottom:18px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:{{(isRunning ? "#3fb950" : "#6e7681")}}}
-.stat{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #21262d;font-size:14px}
+body{font-family:-apple-system,Segoe UI,sans-serif;background:#111316;color:#B4BAC3;margin:0;padding:40px 16px;display:flex;justify-content:center}
+.card{background:#16191D;border:1px solid #2E343D;border-radius:6px;padding:28px 32px;max-width:420px;width:100%}
+h1{font-size:20px;margin:0 0 4px;color:#E8EAED}
+.sub{color:#9299A4;font-size:13px;margin-bottom:18px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:{{(isRunning ? "#4CB782" : "#6e7681")}}}
+.stat{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #242930;font-size:14px}
 ul{list-style:none;padding:0;margin:10px 0 0}
-li{padding:4px 0;font-size:13px;color:#e6edf3}
+li{padding:4px 0;font-size:13px;color:#E8EAED}
 .footer{margin-top:18px;font-size:11px;color:#6e7681;text-align:center}
-.wake-btn{width:100%;margin-top:16px;background:#f05a28;border:none;border-radius:6px;padding:10px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-.wake-btn:disabled{background:#30363d;color:#8b949e;cursor:default}
-.wake-msg{margin-top:8px;font-size:12px;color:#8b949e;text-align:center;min-height:16px}
+.wake-btn{width:100%;margin-top:16px;background:#2F6AB5;border:none;border-radius:6px;padding:10px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.wake-btn:disabled{background:#2E343D;color:#9299A4;cursor:default}
+.wake-msg{margin-top:8px;font-size:12px;color:#9299A4;text-align:center;min-height:16px}
 </style>
 </head>
 <body>
@@ -730,120 +730,120 @@ li{padding:4px 0;font-size:13px;color:#e6edf3}
 <title>HighPop Dashboard</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAED;min-height:100vh}
 /* Header */
-.hdr{background:#161b22;border-bottom:1px solid #30363d;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+.hdr{background:#16191D;border-bottom:1px solid #2E343D;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
 .hdr-title{font-size:16px;font-weight:700;letter-spacing:-.3px}
-.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#8b949e}
-.badge{border-radius:6px;padding:3px 10px;font-size:12px;border:1px solid #30363d;color:#8b949e;background:#21262d}
-.badge.ok{border-color:#238636;color:#3fb950;background:#0d2116}
-.badge.err{border-color:#da3633;color:#f85149;background:#2a0f0f}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#9299A4}
+.badge{border-radius:6px;padding:3px 10px;font-size:12px;border:1px solid #2E343D;color:#9299A4;background:#242930}
+.badge.ok{border-color:#238636;color:#4CB782;background:#0d2116}
+.badge.err{border-color:#B4443F;color:#E5716B;background:#2a0f0f}
 /* Auth */
 .auth-wrap{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 49px)}
-.auth-card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:36px 40px;width:380px}
+.auth-card{background:#16191D;border:1px solid #2E343D;border-radius:6px;padding:36px 40px;width:380px}
 .auth-card h2{font-size:18px;margin-bottom:20px}
 .field{margin-bottom:14px}
-.field label{display:block;font-size:12px;color:#8b949e;margin-bottom:5px}
-.field input{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:9px 12px;color:#e6edf3;font-size:14px;outline:none;transition:border-color .15s}
-.field input:focus{border-color:#f05a28}
-.btn-full{width:100%;background:#238636;border:none;border-radius:6px;padding:10px;color:#fff;cursor:pointer;font-size:14px;font-weight:600}
-.btn-full:hover{background:#2ea043}
+.field label{display:block;font-size:12px;color:#9299A4;margin-bottom:5px}
+.field input{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:9px 12px;color:#E8EAED;font-size:14px;outline:none;transition:border-color .15s}
+.field input:focus{border-color:#6EA8E8}
+.btn-full{width:100%;background:#2F6AB5;border:none;border-radius:6px;padding:10px;color:#fff;cursor:pointer;font-size:14px;font-weight:600}
+.btn-full:hover{background:#3A7BC8}
 /* Main layout */
 .main{padding:20px 24px;max-width:1440px;margin:0 auto}
 /* System bar */
 .sysbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:22px}
-.sysc{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px 16px}
-.sysc .lbl{font-size:10px;color:#8b949e;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+.sysc{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:14px 16px}
+.sysc .lbl{font-size:10px;color:#9299A4;margin-bottom:4px}
 .sysc .val{font-size:20px;font-weight:700}
-.sysc .sub{font-size:11px;color:#8b949e;margin-top:2px}
+.sysc .sub{font-size:11px;color:#9299A4;margin-top:2px}
 /* Section header */
 .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.sec-hdr h2{font-size:13px;font-weight:600;color:#8b949e;text-transform:uppercase;letter-spacing:.5px}
-.sortsel{background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer}
+.sec-hdr h2{font-size:13px;font-weight:600;color:#9299A4;}
+.sortsel{background:#16191D;color:#B4BAC3;border:1px solid #2E343D;border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer}
 /* Server grid */
 .srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px}
-.srv{background:#161b22;border:1px solid #30363d;border-radius:10px;overflow:hidden;transition:border-color .15s}
-.srv:hover{border-color:#f05a2844}
+.srv{background:#16191D;border:1px solid #2E343D;border-radius:6px;overflow:hidden;transition:border-color .15s}
+.srv:hover{border-color:#6EA8E866}
 /* Server card top */
 .srv-top{padding:16px 16px 12px}
 .srv-hdr{display:flex;align-items:flex-start;gap:10px}
-.dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;box-shadow:0 0 6px currentColor}
-.dot.Running{color:#3fb950;background:#3fb950}
-.dot.Stopped,.dot.NotInstalled{color:#8b949e;background:#8b949e}
-.dot.Error{color:#f85149;background:#f85149}
-.dot.Starting,.dot.Stopping,.dot.Installing,.dot.Updating{color:#f05a28;background:#f05a28}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;}
+.dot.Running{color:#4CB782;background:#4CB782}
+.dot.Stopped,.dot.NotInstalled{color:#9299A4;background:#9299A4}
+.dot.Error{color:#E5716B;background:#E5716B}
+.dot.Starting,.dot.Stopping,.dot.Installing,.dot.Updating{color:#E0A93A;background:#E0A93A}
 .srv-name{font-weight:600;font-size:14px}
-.srv-meta{font-size:11px;color:#8b949e;margin-top:2px}
-.srv-uptime{font-size:11px;color:#3fb950;font-family:Consolas,monospace;margin-top:2px}
+.srv-meta{font-size:11px;color:#9299A4;margin-top:2px}
+.srv-uptime{font-size:11px;color:#4CB782;font-family:Consolas,monospace;margin-top:2px}
 /* Stats row */
 .srv-stats{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
-.stat{font-size:11px;color:#8b949e;display:flex;flex-direction:column;gap:2px}
-.stat span{color:#e6edf3;font-weight:600;font-size:13px}
+.stat{font-size:11px;color:#9299A4;display:flex;flex-direction:column;gap:2px}
+.stat span{color:#E8EAED;font-weight:600;font-size:13px}
 /* Mini perf sparkline */
 .spark{width:100%;height:28px;margin-top:8px;display:none}
 /* Player pills */
 .players-row{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;min-height:0}
-.player-pill{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:2px 7px;font-size:11px;color:#c9d1d9}
-.player-pill .ping{color:#8b949e;font-size:10px}
+.player-pill{background:#242930;border:1px solid #2E343D;border-radius:4px;padding:2px 7px;font-size:11px;color:#B4BAC3}
+.player-pill .ping{color:#9299A4;font-size:10px}
 /* Action buttons */
-.srv-btns{padding:10px 16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;border-top:1px solid #21262d}
+.srv-btns{padding:10px 16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;border-top:1px solid #242930}
 .btn{border:none;border-radius:6px;padding:5px 4px;cursor:pointer;font-size:12px;font-weight:500;transition:opacity .15s;white-space:nowrap;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:500px){
   .srv-btns{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .btn:disabled{opacity:.35;cursor:not-allowed}
 .btn:hover:not(:disabled){opacity:.85}
-.bg{background:#238636;color:#fff}
-.br{background:#da3633;color:#fff}
-.bb{background:#f05a28;color:#fff}
-.bo{background:#21262d;color:#e6edf3;border:1px solid #30363d}
+.bg{background:#2E7D57;color:#fff}
+.br{background:#B4443F;color:#fff}
+.bb{background:#2F6AB5;color:#fff}
+.bo{background:#242930;color:#E8EAED;border:1px solid #2E343D}
 /* Console row */
-.con-row{padding:8px 16px 10px;display:flex;gap:6px;border-top:1px solid #21262d}
-.con-row input{flex:1;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:5px 10px;color:#e6edf3;font-size:12px;font-family:Consolas,monospace;outline:none;transition:border-color .15s}
-.con-row input:focus{border-color:#f05a28}
+.con-row{padding:8px 16px 10px;display:flex;gap:6px;border-top:1px solid #242930}
+.con-row input{flex:1;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:5px 10px;color:#E8EAED;font-size:12px;font-family:Consolas,monospace;outline:none;transition:border-color .15s}
+.con-row input:focus{border-color:#6EA8E8}
 /* Log panel */
-.log-toggle{background:none;border:none;color:#8b949e;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.log-toggle:hover{color:#e6edf3}
-.log-box{display:none;background:#0d1117;border-top:1px solid #21262d;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.5}
+.log-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.log-toggle:hover{color:#E8EAED}
+.log-box{display:none;background:#111316;border-top:1px solid #242930;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.5}
 .log-box.open{display:block}
-.log-line{color:#8b949e;white-space:pre-wrap;word-break:break-all}
-.log-line.System{color:#f05a28}
+.log-line{color:#9299A4;white-space:pre-wrap;word-break:break-all}
+.log-line.System{color:#6EA8E8}
 .log-line.Warning{color:#d29922}
-.log-line.Error{color:#f85149}
+.log-line.Error{color:#E5716B}
 /* Backup row */
 #bkrow_* div:last-child{border-bottom:none}
 /* Toast */
 .toast{position:fixed;bottom:20px;right:20px;background:#238636;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
 .toast.show{opacity:1}
-.toast.err-t{background:#da3633}
+.toast.err-t{background:#B4443F}
 /* Notes */
-.notes-wrap{padding:6px 16px 10px;border-top:1px solid #21262d}
-.notes-toggle{background:none;border:none;color:#8b949e;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.notes-toggle:hover{color:#e6edf3}
+.notes-wrap{padding:6px 16px 10px;border-top:1px solid #242930}
+.notes-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.notes-toggle:hover{color:#E8EAED}
 .notes-area{display:none;flex-direction:column;gap:5px}
 .notes-area.open{display:flex}
-.notes-area textarea{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:7px 10px;color:#e6edf3;font-size:12px;font-family:'Segoe UI',system-ui,sans-serif;resize:vertical;min-height:64px;outline:none;transition:border-color .15s}
-.notes-area textarea:focus{border-color:#f05a28}
+.notes-area textarea{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:7px 10px;color:#E8EAED;font-size:12px;font-family:'Segoe UI',system-ui,sans-serif;resize:vertical;min-height:64px;outline:none;transition:border-color .15s}
+.notes-area textarea:focus{border-color:#6EA8E8}
 .notes-save{align-self:flex-end;background:#238636;border:none;border-radius:6px;padding:4px 14px;color:#fff;font-size:12px;cursor:pointer}
 .notes-save:hover{background:#2ea043}
 /* Scheduled tasks */
 .sched-section{margin-top:22px}
 .sched-list{display:flex;flex-direction:column;gap:8px}
-.sched-item{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sched-item{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sched-item .si-name{font-size:13px;font-weight:600;flex:1;min-width:120px}
-.sched-item .si-meta{font-size:11px;color:#8b949e;display:flex;gap:14px;flex-wrap:wrap}
-.sched-item .si-tag{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:2px 8px;font-size:11px;color:#c9d1d9}
+.sched-item .si-meta{font-size:11px;color:#9299A4;display:flex;gap:14px;flex-wrap:wrap}
+.sched-item .si-tag{background:#242930;border:1px solid #2E343D;border-radius:4px;padding:2px 8px;font-size:11px;color:#B4BAC3}
 .sched-item .si-disabled{opacity:.45}
 /* Player list panel */
-.players-panel{padding:6px 16px 10px;border-top:1px solid #21262d;display:none}
+.players-panel{padding:6px 16px 10px;border-top:1px solid #242930;display:none}
 .players-panel.open{display:block}
-.players-toggle{background:none;border:none;color:#8b949e;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.players-toggle:hover{color:#e6edf3}
-.player-row{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #21262d18;font-size:12px;align-items:center}
+.players-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.players-toggle:hover{color:#E8EAED}
+.player-row{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #24293018;font-size:12px;align-items:center}
 .player-row:last-child{border-bottom:none}
-.player-row .pn{color:#e6edf3;flex:1}
-.player-row .pp{color:#8b949e;font-size:11px;width:48px;text-align:right}
-.player-row .pt{color:#8b949e;font-size:11px;width:64px;text-align:right}
+.player-row .pn{color:#E8EAED;flex:1}
+.player-row .pp{color:#9299A4;font-size:11px;width:48px;text-align:right}
+.player-row .pt{color:#9299A4;font-size:11px;width:64px;text-align:right}
 /* Responsive */
 @media(max-width:640px){
   .hdr{padding:10px 14px}
@@ -1043,26 +1043,26 @@ function upsertCard(s){
   <div class="players-row" id="plrow_${s.Id}"></div>
 </div>
 <div class="srv-btns">
-  <button class="btn bg" id="btn_start_${s.Id}" onclick="act('${s.Id}','start')">▶ Start</button>
-  <button class="btn br" id="btn_stop_${s.Id}"  onclick="act('${s.Id}','stop')">■ Stop</button>
-  <button class="btn bb" id="btn_restart_${s.Id}" onclick="act('${s.Id}','restart')">↺ Restart</button>
-  <button class="btn bo" onclick="act('${s.Id}','update')">⬇ Update</button>
-  <button class="btn bo" onclick="act('${s.Id}','backup')">💾 Backup</button>
-  <button class="btn bo" onclick="toggleBackups('${s.Id}')">📂 Backups</button>
+  <button class="btn bg" id="btn_start_${s.Id}" onclick="act('${s.Id}','start')">Start</button>
+  <button class="btn br" id="btn_stop_${s.Id}"  onclick="act('${s.Id}','stop')">Stop</button>
+  <button class="btn bb" id="btn_restart_${s.Id}" onclick="act('${s.Id}','restart')">Restart</button>
+  <button class="btn bo" onclick="act('${s.Id}','update')">Update</button>
+  <button class="btn bo" onclick="act('${s.Id}','backup')">Backup</button>
+  <button class="btn bo" onclick="toggleBackups('${s.Id}')">Backups</button>
 </div>
-<div id="bkrow_${s.Id}" style="display:none;padding:6px 16px;border-top:1px solid #21262d"></div>
+<div id="bkrow_${s.Id}" style="display:none;padding:6px 16px;border-top:1px solid #242930"></div>
 <button class="players-toggle" id="pltog_${s.Id}" onclick="togglePlayers('${s.Id}')">▼ Players (0)</button>
 <div class="players-panel" id="plpanel_${s.Id}"></div>
 <div class="con-row">
   <input id="c_${s.Id}" placeholder="Console command…">
   <button class="btn bo" onclick="sendCmd('${s.Id}')">Send</button>
 </div>
-<div style="display:flex;align-items:center;border-top:1px solid #21262d">
+<div style="display:flex;align-items:center;border-top:1px solid #242930">
   <button class="log-toggle" style="padding:4px 16px 8px;flex:1;text-align:left;border-top:none" onclick="toggleLog('${s.Id}')">▼ Console Log</button>
-  <button onclick="downloadLog('${s.Id}')" style="background:none;border:none;color:#8b949e;font-size:11px;cursor:pointer;padding:4px 16px 8px" title="Download full log">⬇ Download</button>
+  <button onclick="downloadLog('${s.Id}')" style="background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px" title="Download full log">⬇ Download</button>
 </div>
 <div class="log-box" id="log_${s.Id}"></div>
-<button class="notes-toggle" onclick="toggleNotes('${s.Id}')">📝 Notes</button>
+<button class="notes-toggle" onclick="toggleNotes('${s.Id}')">Notes</button>
 <div class="notes-wrap" style="padding-top:0">
   <div class="notes-area" id="notes_${s.Id}">
     <textarea id="ntxt_${s.Id}" placeholder="Server notes…" rows="3"></textarea>
@@ -1131,8 +1131,8 @@ async function fetchDetail(id){
 function renderPlayerPanel(id,players,maxPlayers){
   const plpanel=document.getElementById('plpanel_'+id);
   if(!plpanel)return;
-  if(players.length===0){plpanel.innerHTML='<div style="font-size:12px;color:#8b949e;padding:2px 0">No players online.</div>';return;}
-  plpanel.innerHTML='<div class="player-row" style="font-size:10px;color:#8b949e;font-weight:600"><span class="pn">Name</span><span class="pp">Ping</span><span class="pt">Connected</span></div>'+
+  if(players.length===0){plpanel.innerHTML='<div style="font-size:12px;color:#9299A4;padding:2px 0">No players online.</div>';return;}
+  plpanel.innerHTML='<div class="player-row" style="font-size:10px;color:#9299A4;font-weight:600"><span class="pn">Name</span><span class="pp">Ping</span><span class="pt">Connected</span></div>'+
     players.map(p=>`<div class="player-row"><span class="pn">${esc(p.Name)}</span><span class="pp">${p.Ping>0?p.Ping+'ms':'—'}</span><span class="pt">${p.ConnectedText||'—'}</span></div>`).join('');
 }
 
@@ -1198,9 +1198,9 @@ async function loadScheduled(){
     <span>${esc(t.frequency)}</span>
     ${t.lastRun?`<span>Last: ${esc(t.lastRun)}</span>`:''}
     ${t.nextRun?`<span>Next: ${esc(t.nextRun)}</span>`:''}
-    ${!t.IsEnabled?'<span style="color:#f85149">Disabled</span>':''}
+    ${!t.IsEnabled?'<span style="color:#E5716B">Disabled</span>':''}
   </div>
-  <button class="btn bo" style="white-space:nowrap" onclick="runTask('${t.Id}')">▶ Run now</button>
+  <button class="btn bo" style="white-space:nowrap" onclick="runTask('${t.Id}')">Run now</button>
 </div>`).join('');
   }catch(e){}
 }
@@ -1224,7 +1224,7 @@ async function fetchPerf(id){
       const y=h-(Math.max(0,Math.min(100,s.cpu))/100)*h;
       return x.toFixed(1)+','+y.toFixed(1);
     }).join(' ');
-    sp.innerHTML=`<polyline points="${pts}" fill="none" stroke="#f05a28" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    sp.innerHTML=`<polyline points="${pts}" fill="none" stroke="#6EA8E8" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
   }catch(e){}
 }
 
@@ -1270,18 +1270,18 @@ async function toggleBackups(id){
   if(!row)return;
   if(row.style.display!=='none'){row.style.display='none';return;}
   row.style.display='';
-  row.innerHTML='<span style="font-size:12px;color:#8b949e">Loading…</span>';
+  row.innerHTML='<span style="font-size:12px;color:#9299A4">Loading…</span>';
   try{
     const list=await api('servers/'+id+'/backups');
-    if(!list||list.length===0){row.innerHTML='<span style="font-size:12px;color:#8b949e">No backups found.</span>';return;}
+    if(!list||list.length===0){row.innerHTML='<span style="font-size:12px;color:#9299A4">No backups found.</span>';return;}
     row.innerHTML=list.map(b=>`
-<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #21262d26">
-  <span style="font-size:11px;color:#c9d1d9;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
-  <span style="font-size:11px;color:#8b949e;white-space:nowrap">${esc(b.sizeText)}</span>
-  <span style="font-size:11px;color:#8b949e;white-space:nowrap">${esc(b.createdAt)}</span>
+<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #24293026">
+  <span style="font-size:11px;color:#B4BAC3;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
+  <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.sizeText)}</span>
+  <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.createdAt)}</span>
   <button class="btn bo" style="padding:2px 8px;font-size:11px" onclick="restoreBackup('${id}','${esc(b.fileName)}')">Restore</button>
 </div>`).join('');
-  }catch(e){row.innerHTML='<span style="font-size:12px;color:#f85149">Error loading backups</span>';}
+  }catch(e){row.innerHTML='<span style="font-size:12px;color:#E5716B">Error loading backups</span>';}
 }
 async function restoreBackup(id,fileName){
   if(!confirm('Restore backup "'+fileName+'"? This will overwrite current server files.'))return;

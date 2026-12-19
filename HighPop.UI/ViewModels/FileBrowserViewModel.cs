@@ -14,7 +14,6 @@ public class FileItem
     public bool   IsDir     { get; set; }
     public string SizeText  { get; set; } = string.Empty;
     public string Modified  { get; set; } = string.Empty;
-    public string Icon      => IsDir ? "📁" : GetFileIcon(Name);
     public bool   IsEditable => !IsDir && EditableExtensions.Contains(
         Path.GetExtension(Name).ToLowerInvariant());
 
@@ -24,18 +23,6 @@ public class FileItem
         ".toml", ".conf", ".config", ".properties", ".log", ".sh",
         ".bat", ".cmd", ".env", ".csv"
     ];
-
-    private static string GetFileIcon(string name) => Path.GetExtension(name).ToLowerInvariant() switch
-    {
-        ".cfg" or ".ini" or ".json" or ".xml" or ".txt"
-            or ".yaml" or ".yml" or ".toml" or ".conf"
-            or ".config" or ".properties"             => "📄",
-        ".log"                                        => "📋",
-        ".exe" or ".bat" or ".cmd" or ".sh"           => "⚙",
-        ".zip" or ".rar" or ".7z" or ".tar"           => "🗜",
-        ".png" or ".jpg" or ".jpeg" or ".bmp"         => "🖼",
-        _                                             => "📄",
-    };
 }
 
 public partial class FileBrowserViewModel : ObservableObject

@@ -53,7 +53,7 @@ public partial class ServerBackupsViewModel : BaseViewModel
             var entry = await _backup.CreateBackupAsync(Server);
             _owner.AppendLog($"[Backup] {Loc.BackupDone}: {entry.SizeText}", ConsoleMessageType.System);
             _owner.AddActionLog($"Backup created ({entry.SizeText})");
-            await _notifications.NotifyAsync($"💾 {Server.DisplayName} {Loc.BackupDone}", entry.SizeText, "#D29922");
+            await _notifications.NotifyAsync($"{Server.DisplayName} {Loc.BackupDone}", entry.SizeText, "#D29922");
             Refresh();
         }
         catch (Exception ex) { _owner.AppendLog("[ERR] " + ex.Message, ConsoleMessageType.Error); }

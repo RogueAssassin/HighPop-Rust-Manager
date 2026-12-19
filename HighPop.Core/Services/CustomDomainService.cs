@@ -12,10 +12,10 @@ public sealed record DomainCheckItem(DomainCheckSeverity Severity, string Title,
 {
     public string Icon => Severity switch
     {
-        DomainCheckSeverity.Ok => "✅",
-        DomainCheckSeverity.Info => "ℹ",
-        DomainCheckSeverity.Warning => "⚠",
-        _ => "❌",
+        DomainCheckSeverity.Ok => "OK",
+        DomainCheckSeverity.Info => "Info",
+        DomainCheckSeverity.Warning => "Check",
+        _ => "Fix",
     };
 }
 
@@ -27,9 +27,9 @@ public sealed record DomainCheckReport(
 {
     public bool HasErrors => Items.Any(item => item.Severity == DomainCheckSeverity.Error);
     public string Summary => HasErrors
-        ? "Players cannot join through this domain yet — fix the ❌ items."
+        ? "Players cannot join through this domain yet — fix the items marked Fix."
         : Items.Any(item => item.Severity == DomainCheckSeverity.Warning)
-            ? "The domain resolves, but review the ⚠ items."
+            ? "The domain resolves, but review the items marked Check."
             : "DNS is set up the way Rust expects.";
 }
 

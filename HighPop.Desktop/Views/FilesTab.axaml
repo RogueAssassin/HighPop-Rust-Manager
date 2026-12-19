@@ -71,7 +71,8 @@
               <DataTemplate x:DataType="vm:FileItem">
                 <Grid ColumnDefinitions="*,90,150">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="{Binding Icon}" />
+                    <ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="14" Height="14" IsVisible="{Binding IsDir}" />
+                    <ctl:StrokeIcon Data="{StaticResource IconFile}" Width="14" Height="14" IsVisible="{Binding !IsDir}" />
                     <TextBlock Text="{Binding Name}" FontSize="12" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />

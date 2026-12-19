@@ -7,6 +7,7 @@
   <StreamGeometry x:Key="IconClock">M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 M12,6 V12 L16,14</StreamGeometry>
   <StreamGeometry x:Key="IconActivity">M22,12 H18 L15,21 L9,3 L6,12 H2</StreamGeometry>
   <StreamGeometry x:Key="IconFolder">M22,19 a2,2 0 0 1 -2,2 H4 a2,2 0 0 1 -2,-2 V5 a2,2 0 0 1 2,-2 h5 l2,3 h9 a2,2 0 0 1 2,2 z</StreamGeometry>
+  <StreamGeometry x:Key="IconFile">M14,2 H6 a2,2 0 0 0 -2,2 v16 a2,2 0 0 0 2,2 h12 a2,2 0 0 0 2,-2 V8 z M14,2 v6 h6</StreamGeometry>
   <StreamGeometry x:Key="IconChart">M18,20 V10 M12,20 V4 M6,20 V14</StreamGeometry>
   <StreamGeometry x:Key="IconServer">M4,2 H20 a2,2 0 0 1 2,2 V8 a2,2 0 0 1 -2,2 H4 a2,2 0 0 1 -2,-2 V4 a2,2 0 0 1 2,-2 z M4,14 H20 a2,2 0 0 1 2,2 V20 a2,2 0 0 1 -2,2 H4 a2,2 0 0 1 -2,-2 V16 a2,2 0 0 1 2,-2 z M6,6 H6.01 M6,18 H6.01</StreamGeometry>
   <StreamGeometry x:Key="IconSave">M19,21 H5 a2,2 0 0 1 -2,-2 V5 a2,2 0 0 1 2,-2 h11 l5,5 v11 a2,2 0 0 1 -2,2 z M17,21 V13 H7 V21 M7,3 V8 H15</StreamGeometry>
