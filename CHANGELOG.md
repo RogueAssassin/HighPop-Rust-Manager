@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.5.5
 
 - Cleaner interface text: decorative emoji removed from notifications, the console, Discord messages and dialogs; the file browser uses line icons. Discord status dots are kept.
 - The web dashboard now uses the same graphite and blue palette as the desktop app, with plain button labels.
 - Fixed two small leaks: performance monitoring now releases process handles, and console views stop following a server once they are off screen.
+- Advanced metadata to v1.5.5.
 
 ## 1.5.4
 
