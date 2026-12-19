@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.7
+
+- Console tab: the filter box and toolbar buttons are now one size and evenly spaced.
+- Advanced metadata to v1.5.7.
+
 ## 1.5.6
 
 - The web dashboard sign-in page no longer scrolls, and shows "Not signed in" until you connect.

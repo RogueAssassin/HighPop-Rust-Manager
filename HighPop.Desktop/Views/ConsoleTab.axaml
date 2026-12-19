@@ -27,18 +27,36 @@
     <!-- Filter bar -->
     <Border DockPanel.Dock="Top" Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,0,0,1" Padding="12,8">
-      <WrapPanel ItemSpacing="4" LineSpacing="6">
-        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="0,0,8,0" TextElement.Foreground="{DynamicResource TextMutedBrush}">
+      <WrapPanel ItemSpacing="12" LineSpacing="6">
+        <!-- One size for every control in this bar, so the row lines up. -->
+        <WrapPanel.Styles>
+          <Style Selector="Button, ToggleButton">
+            <Setter Property="Width" Value="92" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+          </Style>
+          <Style Selector="TextBox">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+          </Style>
+        </WrapPanel.Styles>
+        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource TextMutedBrush}">
           <ctl:StrokeIcon Data="{StaticResource IconSearch}" Width="12" Height="12" /><TextBlock Text="Filter:" FontSize="12" />
         </StackPanel>
-        <TextBox Width="200" Text="{Binding ConsoleFilter}" />
-        <StackPanel Orientation="Horizontal" Spacing="5" Margin="12,0,0,0">
-          <ToggleButton Content="Info" IsChecked="{Binding ShowConsoleInfo}" Padding="9,3" />
-          <ToggleButton Content="Warnings" IsChecked="{Binding ShowConsoleWarnings}" Padding="9,3" />
-          <ToggleButton Content="Errors" IsChecked="{Binding ShowConsoleErrors}" Padding="9,3" />
+        <TextBox Width="180" Text="{Binding ConsoleFilter}" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ToggleButton Content="Info" IsChecked="{Binding ShowConsoleInfo}" />
+          <ToggleButton Content="Warnings" IsChecked="{Binding ShowConsoleWarnings}" />
+          <ToggleButton Content="Errors" IsChecked="{Binding ShowConsoleErrors}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
-          <ToggleButton IsChecked="{Binding IsConsolePaused}" Padding="9,3"
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ToggleButton IsChecked="{Binding IsConsolePaused}"
                         ToolTip.Tip="Pause screen updates while the complete log continues recording">
             <StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconPause}" Width="12" Height="12" /><TextBlock Text="Pause" /></StackPanel>
           </ToggleButton>
