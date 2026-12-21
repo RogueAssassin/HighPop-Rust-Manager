@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.8
+
+- Fixed the RogueRust plugin catalog loading no plugins: the plugin site changed its page layout, and HighPop now reads the current layout as well as the old one.
+- Plugins are listed A to Z by name in the catalog and in the installed plugins list.
+- Advanced metadata to v1.5.8.
+
 ## 1.5.7
 
 - Console tab: the filter box and toolbar buttons are now one size and evenly spaced.

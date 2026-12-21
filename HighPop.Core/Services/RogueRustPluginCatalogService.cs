@@ -168,7 +168,10 @@ public sealed partial class RogueRustPluginCatalogService
                 var body = card.Groups["body"].Value;
                 var name = CleanText(FirstGroup(H3Regex(), body));
                 var version = CleanText(FirstGroup(VersionRegex(), body)).TrimStart('v', 'V');
-                var description = CleanText(FirstGroup(ParagraphRegex(), body));
+                // The current site marks the summary class="blurb" (its first <p> is a "Needs RogueRust"
+                // line); older pages used a bare <p>.
+                var description = CleanText(FirstGroup(BlurbRegex(), body));
+                if (description.Length == 0) description = CleanText(FirstGroup(ParagraphRegex(), body));
 
                 string? download = null, documentation = null;
                 foreach (Match link in HrefRegex().Matches(body))
@@ -200,6 +203,8 @@ public sealed partial class RogueRustPluginCatalogService
                 });
             }
         }
+        // One flat A-Z list by name, whatever order the site groups them in.
+        plugins.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return plugins;
     }
 
@@ -313,7 +318,7 @@ public sealed partial class RogueRustPluginCatalogService
     private static string CleanText(string html) =>
         WhitespaceRegex().Replace(WebUtility.HtmlDecode(TagRegex().Replace(html, " ")), " ").Trim();
 
-    [GeneratedRegex(@"<section\b[^>]*class=""[^""]*\bcategory\b[^""]*""[^>]*>\s*<h2[^>]*>(?<title>.*?)</h2>(?<body>.*?)</section>",
+    [GeneratedRegex(@"<section\b[^>]*class=""[^""]*\bcategory\b[^""]*""[^>]*>\s*(?:<header\b[^>]*>\s*)?<h2[^>]*>(?<title>.*?)</h2>(?<body>.*?)</section>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex CategoryRegex();
     [GeneratedRegex(@"<article\b[^>]*class=""[^""]*\bcard\b[^""]*""[^>]*>(?<body>.*?)</article>",
@@ -326,6 +331,9 @@ public sealed partial class RogueRustPluginCatalogService
     private static partial Regex VersionRegex();
     [GeneratedRegex(@"<p[^>]*>(?<v>.*?)</p>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex ParagraphRegex();
+    [GeneratedRegex(@"<p\b[^>]*class=""[^""]*\bblurb\b[^""]*""[^>]*>(?<v>.*?)</p>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex BlurbRegex();
     [GeneratedRegex(@"<a\b[^>]*\bhref=""(?<href>[^""]+)""", RegexOptions.IgnoreCase)]
     private static partial Regex HrefRegex();
     [GeneratedRegex(@"^[A-Za-z0-9_]{1,96}\.cs$")]
