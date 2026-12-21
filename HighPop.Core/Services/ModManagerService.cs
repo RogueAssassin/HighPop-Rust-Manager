@@ -458,8 +458,8 @@ public sealed class ModManagerService
         AddPlugins(result, "Oxide", Path.Combine(installPath, "oxide", "plugins"));
         AddPlugins(result, "Carbon", Path.Combine(installPath, "carbon", "plugins"));
         return result
-            .OrderBy(p => p.Framework, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.Framework, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 

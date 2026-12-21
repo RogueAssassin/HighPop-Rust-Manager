@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.7", "application and release metadata report v1.5.7");
+Check(AppInfo.Version == "1.5.8", "application and release metadata report v1.5.8");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -207,12 +207,37 @@ const string catalogHtml = """
     """;
 var catalog = RogueRustPluginCatalogService.ParseCatalog(catalogHtml);
 Check(catalog.Count == 2
-      && catalog[0] is { Name: "ServerInfo", Version: "1.1.3", Category: "Administration", FileName: "RogueRustServerInfo.cs" }
-      && catalog[0].Description == "In-game server information & command reference."
-      && catalog[0].DownloadUrl == "https://plugins.roguegaming.com.au/plugins/RogueRustServerInfo.cs"
-      && catalog[0].DocumentationUrl == "https://plugins.roguegaming.com.au/RogueRustServerInfo.html"
-      && catalog[1] is { Name: "HeliCrash", Category: "World events" },
-    "RogueRust plugin catalog parses categories, versions and trusted download links only");
+      && catalog[1] is { Name: "ServerInfo", Version: "1.1.3", Category: "Administration", FileName: "RogueRustServerInfo.cs" }
+      && catalog[1].Description == "In-game server information & command reference."
+      && catalog[1].DownloadUrl == "https://plugins.roguegaming.com.au/plugins/RogueRustServerInfo.cs"
+      && catalog[1].DocumentationUrl == "https://plugins.roguegaming.com.au/RogueRustServerInfo.html"
+      && catalog[0] is { Name: "HeliCrash", Category: "World events" },
+    "RogueRust plugin catalog parses categories, versions and trusted download links only, sorted A-Z");
+var liveCatalog = RogueRustPluginCatalogService.ParseCatalog("""
+    <section id="plugins" class="catalogue">
+      <section class="category" id="world">
+        <header class="category-head"><h2>World</h2><p>Map and terrain.</p></header>
+        <div class="grid">
+          <article class="card" data-search="x">
+            <div class="card-head"><h3><a href="RogueRustSkins.html">Skins</a></h3><span class="version">v3.0.1</span></div>
+            <p class="meta">Needs RogueRust 4.4.69+ &middot; Oxide and Carbon</p>
+            <p class="blurb">Skin box for players.</p>
+            <div class="card-actions"><a class="button" href="RogueRustSkins.html">Documentation</a><a class="button ghost" href="plugins/RogueRustSkins.cs" download>Download .cs</a></div>
+          </article>
+          <article class="card" data-search="y">
+            <div class="card-head"><h3><a href="RogueRustAdminMenu.html">Admin Menu</a></h3><span class="version">v2.5.16</span></div>
+            <p class="meta">Needs RogueRust 4.4.69+ &middot; Oxide and Carbon</p>
+            <p class="blurb">Admin workspace.</p>
+            <div class="card-actions"><a class="button ghost" href="plugins/RogueRustAdminMenu.cs" download>Download .cs</a></div>
+          </article>
+        </div>
+      </section>
+    </section>
+    """);
+Check(liveCatalog.Count == 2
+      && liveCatalog[0] is { Name: "Admin Menu", Description: "Admin workspace.", Category: "World" }
+      && liveCatalog[1] is { Name: "Skins", Version: "3.0.1", Description: "Skin box for players." },
+    "RogueRust plugin catalog reads the current site layout and lists plugins A-Z");
 Check(RogueRustPluginCatalogService.ReadInfoAttribute(
           "namespace Oxide.Plugins { [Info(\"RogueRustServerInfo\", \"RogueAssassin\", \"1.1.3\")] class X {} }")
       is { Name: "RogueRustServerInfo", Version: "1.1.3" }
@@ -222,10 +247,10 @@ Check(RogueRustPluginCatalogService.CompareVersions("2.5.10", "2.5.9") > 0
       && RogueRustPluginCatalogService.CompareVersions("v1.0", "1.0.0") == 0
       && RogueRustPluginCatalogService.CompareVersions("1.0.0", "1.0.1") < 0,
     "RogueRust plugin versions compare numerically");
-Check(catalog[0].WithInstalledVersion(null).StatusText == "Not installed"
-      && catalog[0].WithInstalledVersion("1.0.0").UpdateAvailable
-      && !catalog[0].WithInstalledVersion("1.1.3").UpdateAvailable
-      && !catalog[0].WithInstalledVersion(string.Empty).UpdateAvailable,
+Check(catalog[1].WithInstalledVersion(null).StatusText == "Not installed"
+      && catalog[1].WithInstalledVersion("1.0.0").UpdateAvailable
+      && !catalog[1].WithInstalledVersion("1.1.3").UpdateAvailable
+      && !catalog[1].WithInstalledVersion(string.Empty).UpdateAvailable,
     "RogueRust plugin catalog reports install and update state");
 Check(!RogueRustPluginCatalogService.IsValidPluginFileName("../Evil.cs")
       && !RogueRustPluginCatalogService.IsValidPluginFileName("Evil.dll")
