@@ -16,6 +16,9 @@ public sealed class InstalledModPlugin
     public string FullPath { get; init; } = string.Empty;
     public bool IsEnabled { get; init; }
     public DateTime LastModified { get; init; }
+    /// <summary>Version from the plugin's [Info] attribute; null when it has none (for example a .dll).</summary>
+    public string? Version { get; init; }
+    public string VersionText => string.IsNullOrEmpty(Version) ? string.Empty : $"v{Version}";
     public string StateText => IsEnabled ? "Enabled" : "Disabled";
 }
 
@@ -560,6 +563,10 @@ public sealed class ModManagerService
                     FullPath = path,
                     IsEnabled = enabled && !disabled,
                     LastModified = File.GetLastWriteTime(path),
+                    // Source plugins carry their version in the [Info] attribute; compiled .dll plugins do not.
+                    Version = lower.Contains(".cs", StringComparison.Ordinal)
+                        ? RogueRustPluginCatalogService.ReadInstalledVersion(path) is { Length: > 0 } found ? found : null
+                        : null,
                 });
             }
         }

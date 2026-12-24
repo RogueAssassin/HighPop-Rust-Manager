@@ -113,7 +113,7 @@ public partial class ServerConfigViewModel : BaseViewModel
             return;
         }
 
-        AppendLog($"[HighPop] ✔ Preset \"{SelectedPreset.Name}\" applied. Backup: {System.IO.Path.GetFileName(backup)}", ConsoleMessageType.System);
+        AppendLog($"[HighPop] Preset \"{SelectedPreset.Name}\" applied. Backup: {System.IO.Path.GetFileName(backup)}", ConsoleMessageType.System);
         _owner.NotifyServerChanged();
     }
 

@@ -140,7 +140,7 @@ public partial class SettingsViewModel : BaseViewModel
         SteamCmdPath       = _config.SteamCmdPath;
         SteamLogin         = _config.SteamLogin;
         SteamPassword      = _config.SteamPassword;
-        BotStatus          = _bot.IsRunning ? "🟢 Running" : "⚫ Stopped";
+        BotStatus          = _bot.IsRunning ? "Running" : "Stopped";
         WebApiEnabled            = _config.WebApiEnabled;
         WebApiAllowRemote        = _config.WebApiAllowRemote;
         WebApiPort               = _config.WebApiPort;
@@ -400,9 +400,41 @@ public partial class SettingsViewModel : BaseViewModel
             ok ? DialogImage.Information : DialogImage.Warning);
     }
 
-    partial void OnWebApiAllowRemoteChanged(bool value) => OnPropertyChanged(nameof(SlaveConnectionUrl));
-    partial void OnWebApiPortChanged(int value) => OnPropertyChanged(nameof(SlaveConnectionUrl));
-    partial void OnSlaveModeChanged(bool value) => OnPropertyChanged(nameof(SlaveConnectionUrl));
+    public string WebApiAddress => (WebApiAllowRemote || SlaveMode) ? $"{BuildSlaveUrl()}/" : $"http://localhost:{WebApiPort}/";
+    public string WebApiAddressHint =>
+        !WebApiEnabled ? "Turn on Enable Web API and press Save all to use the dashboard."
+        : (WebApiAllowRemote || SlaveMode)
+            ? "Open this address from your gaming PC or any computer on your network, then sign in with a HighPop user name and password (see User management) or the access token."
+            : "Only this computer can open the dashboard. Tick \"Allow other computers\" to reach it from your gaming PC.";
+
+    private void RaiseWebApiAddressChanged()
+    {
+        OnPropertyChanged(nameof(WebApiAddress));
+        OnPropertyChanged(nameof(WebApiAddressHint));
+        OnPropertyChanged(nameof(SlaveConnectionUrl));
+    }
+
+    partial void OnWebApiEnabledChanged(bool value) => RaiseWebApiAddressChanged();
+    partial void OnWebApiAllowRemoteChanged(bool value) => RaiseWebApiAddressChanged();
+    partial void OnWebApiPortChanged(int value) => RaiseWebApiAddressChanged();
+    partial void OnSlaveModeChanged(bool value) => RaiseWebApiAddressChanged();
+
+    [RelayCommand]
+    private void CopyWebApiAddress()
+    {
+        try { Dialogs.CopyText(WebApiAddress); }
+        catch { }
+    }
+
+    [RelayCommand]
+    private void OpenWebApiAddress()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(WebApiAddress) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
 
     private string BuildSlaveUrl()
     {

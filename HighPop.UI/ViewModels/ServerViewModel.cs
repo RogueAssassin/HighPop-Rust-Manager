@@ -1710,7 +1710,7 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
                     var word = cmd.TrimStart().Split([' ', '\t'], 2)[0];
                     AppendLog(
                         $"[RCON] '{word}' is not a Rust console command, so Rust will ignore this line unless a plugin handles it. " +
-                        $"To message players, type say {cmd.Trim()} or switch the input to 💬 Chat.",
+                        $"To message players, type say {cmd.Trim()} or switch the input to Chat.",
                         ConsoleMessageType.Warning);
                 }
                 var r = await rcon.SendCommandAsync(cmd);

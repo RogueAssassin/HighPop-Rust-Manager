@@ -20,9 +20,9 @@
       <Setter Property="Padding" Value="12,8" />
       <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
-    <Style Selector="TextBlock.sub"><Setter Property="FontSize" Value="10" /><Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" /></Style>
+    <Style Selector="TextBlock.sub"><Setter Property="FontSize" Value="11" /><Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" /></Style>
     <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="Consolas,Menlo,monospace" /></Style>
-    <Style Selector="TextBlock.fl"><Setter Property="FontSize" Value="11" /><Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" /><Setter Property="Margin" Value="0,0,0,4" /></Style>
+    <Style Selector="TextBlock.fl"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" /><Setter Property="Margin" Value="0,0,0,4" /></Style>
   </UserControl.Styles>
 
   <Grid Background="{DynamicResource BgDeepBrush}" RowDefinitions="Auto,*">
@@ -37,29 +37,27 @@
           <Border Classes="pill"><StackPanel><TextBlock Classes="sub" Text="Uptime" /><TextBlock Classes="mono" Text="{Binding ServerInfo.UptimeText}" FontSize="13" /></StackPanel></Border>
           <Border Classes="pill"><StackPanel><TextBlock Classes="sub" Text="In-game time" /><TextBlock Classes="mono" Text="{Binding ServerInfo.GameTimeText}" FontSize="13" /></StackPanel></Border>
         </WrapPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8" Spacing="6">
+        <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,0,0,10">
           <Button Content="Refresh" Command="{Binding RefreshPlayersCommand}" />
           <Button Content="Select all online" Command="{Binding Players.SelectAllPlayersCommand}" />
           <Button Content="Clear selection" Command="{Binding Players.ClearPlayerSelectionCommand}" />
-          <Button Content="Bulk kick" Margin="6,0,0,0" Command="{Binding Players.BulkKickPlayersCommand}" IsEnabled="{Binding Players.IsRunning}" />
+          <Button Content="Bulk kick" Margin="8,0,0,0" Command="{Binding Players.BulkKickPlayersCommand}" IsEnabled="{Binding Players.IsRunning}" />
           <Button Content="Bulk ban" Classes="danger" Command="{Binding Players.BulkBanPlayersCommand}" IsEnabled="{Binding Players.IsRunning}" />
-        </StackPanel>
-        <WrapPanel IsVisible="{Binding Players.HasPlayerCommands}">
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Name or SteamID" /><TextBox Width="180" Text="{Binding Players.PlayerInput}" /></StackPanel>
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Kick reason (optional)" /><TextBox Width="170" Text="{Binding Players.KickReason}" /></StackPanel>
+        </WrapPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding Players.HasPlayerCommands}">
+          <StackPanel><TextBlock Classes="fl" Text="Name or SteamID" /><TextBox Width="200" Text="{Binding Players.PlayerInput}" /></StackPanel>
+          <StackPanel><TextBlock Classes="fl" Text="Kick reason (optional)" /><TextBox Width="200" Text="{Binding Players.KickReason}" /></StackPanel>
           <Button Content="Kick" VerticalAlignment="Bottom" Command="{Binding Players.KickPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
-        </WrapPanel>
-        <WrapPanel Margin="0,8,0,0" IsVisible="{Binding Players.HasPlayerCommands}">
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Ban reason (optional)" /><TextBox Width="180" Text="{Binding Players.BanReason}" /></StackPanel>
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Duration (blank = permanent)" /><TextBox Width="170" ToolTip.Tip="Examples: 30m, 12h, 7d, 1M7d" Text="{Binding Players.BanDuration}" /></StackPanel>
+          <StackPanel Margin="12,0,0,0"><TextBlock Classes="fl" Text="Ban reason (optional)" /><TextBox Width="200" Text="{Binding Players.BanReason}" /></StackPanel>
+          <StackPanel><TextBlock Classes="fl" Text="Duration (blank = permanent)" /><TextBox Width="190" ToolTip.Tip="Examples: 30m, 12h, 7d, 1M7d" Text="{Binding Players.BanDuration}" /></StackPanel>
           <Button Content="Ban / timed ban" Classes="danger" VerticalAlignment="Bottom" Command="{Binding Players.BanPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
-          <Button Content="Unban" Margin="6,0,0,0" VerticalAlignment="Bottom" Command="{Binding Players.UnbanPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
+          <Button Content="Unban" VerticalAlignment="Bottom" Command="{Binding Players.UnbanPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
         </WrapPanel>
-        <WrapPanel Margin="0,8,0,0">
-          <StackPanel Margin="0,0,6,0"><TextBlock Classes="fl" Text="Persistent staff note" /><TextBox Width="420" Text="{Binding Players.PlayerNote}" /></StackPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,8,0,0">
+          <StackPanel><TextBlock Classes="fl" Text="Persistent staff note" /><TextBox Width="440" Text="{Binding Players.PlayerNote}" /></StackPanel>
           <Button Content="Save note" Classes="primary" VerticalAlignment="Bottom" Command="{Binding Players.SavePlayerNoteCommand}" />
-          <Button Content="Allow whitelist" Margin="10,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.GrantWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
-          <Button Content="Remove whitelist" Margin="6,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.RevokeWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
+          <Button Content="Allow whitelist" Margin="12,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.GrantWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
+          <Button Content="Remove whitelist" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.RevokeWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
         </WrapPanel>
         <TextBlock Text="{Binding Players.ModerationStatus}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
       </StackPanel>
@@ -122,89 +120,140 @@
       <!-- Player tools -->
       <TabItem Header="Player tools" IsVisible="{Binding IsRust}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="16,10">
-            <Border Classes="row" Margin="0,0,0,10"><StackPanel>
-              <TextBlock FontSize="12" TextWrapping="Wrap"><Run Text="Target: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Players.PlayerInput, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-              <TextBlock Classes="sub" Margin="0,3,0,0" TextWrapping="Wrap" Text="Pick a player with the edit button on Playing now, or type a name or Steam64 ID in the Name or SteamID box above. Commands go through WebRCON and Rust's reply shows below." />
-              <TextBlock Classes="mono" Text="{Binding Players.PlayerToolOutput}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
-                         IsVisible="{Binding Players.PlayerToolOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </StackPanel></Border>
+          <StackPanel Margin="20,16" Spacing="14" MaxWidth="1180" HorizontalAlignment="Stretch">
 
-            <TextBlock Classes="section" Text="Give items" Margin="0,0,0,8" />
-            <Grid ColumnDefinitions="320,*" Margin="0,0,0,14">
-              <StackPanel Margin="0,0,14,0">
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
-                  <ComboBox Width="130" ItemsSource="{Binding Players.GiveCategories}" SelectedItem="{Binding Players.GiveCategory}" />
-                  <TextBox Width="184" ToolTip.Tip="Search by name or short name" Text="{Binding Players.GiveSearch}" />
+            <!-- Target -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Target player" Classes="fl" Margin="0" />
+                <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding Players.PlayerInput, Mode=OneWay}"
+                           IsVisible="{Binding Players.PlayerInput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock FontSize="15" Foreground="{DynamicResource TextMutedBrush}" Text="No player selected"
+                           IsVisible="{Binding Players.PlayerInput, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                           Text="Pick a player with the edit button on Playing now, or type a name or Steam64 ID in the Name or SteamID box above. Commands go through WebRCON, and Rust's reply shows here." />
+                <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0"
+                        IsVisible="{Binding Players.PlayerToolOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <TextBlock Classes="mono" Text="{Binding Players.PlayerToolOutput}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- Give items -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Give items" />
+                <Grid ColumnDefinitions="*,24,*">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="150,*" ColumnSpacing="8">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Players.GiveCategories}" SelectedItem="{Binding Players.GiveCategory}" />
+                      <TextBox Grid.Column="1" PlaceholderText="Search by name or short name" Text="{Binding Players.GiveSearch}" />
+                    </Grid>
+                    <ListBox Height="320" ItemsSource="{Binding Players.GiveItems}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectedItem="{Binding Players.SelectedGiveItem}"
+                             Background="{DynamicResource BgDeepBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                      <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="8,3" /><Setter Property="MinHeight" Value="0" /></Style></ListBox.Styles>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:RustCatalogItem">
+                          <StackPanel Margin="4,3">
+                            <TextBlock Text="{Binding DisplayName}" FontSize="13" />
+                            <TextBlock Classes="sub mono"><Run Text="{Binding ShortName, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Category, Mode=OneWay}" /></TextBlock>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="12">
+                    <StackPanel>
+                      <TextBlock Classes="fl" Text="Item short name" />
+                      <TextBox FontFamily="Consolas,Menlo,monospace" ToolTip.Tip="Any Rust item short name works, for example rifle.ak or metal.fragments" Text="{Binding Players.GiveShortName}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                      <StackPanel><TextBlock Classes="fl" Text="Amount" /><TextBox Text="{Binding Players.GiveAmount}" /></StackPanel>
+                      <StackPanel Grid.Column="1"><TextBlock Classes="fl" Text="Skin ID (optional)" /><TextBox FontFamily="Consolas,Menlo,monospace" ToolTip.Tip="Steam Workshop skin ID" Text="{Binding Players.GiveSkin}" /></StackPanel>
+                    </Grid>
+                    <StackPanel>
+                      <TextBlock Classes="fl" Text="Quick amount" />
+                      <WrapPanel ItemSpacing="6" LineSpacing="6">
+                        <Button Content="1" MinWidth="56" HorizontalContentAlignment="Center" Click="GiveAmountPreset_Click" />
+                        <Button Content="10" MinWidth="56" HorizontalContentAlignment="Center" Click="GiveAmountPreset_Click" />
+                        <Button Content="100" MinWidth="56" HorizontalContentAlignment="Center" Click="GiveAmountPreset_Click" />
+                        <Button Content="1000" MinWidth="56" HorizontalContentAlignment="Center" Click="GiveAmountPreset_Click" />
+                        <Button Content="10000" MinWidth="64" HorizontalContentAlignment="Center" Click="GiveAmountPreset_Click" />
+                      </WrapPanel>
+                    </StackPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                      <Button Content="Give to target" Classes="primary" Command="{Binding Players.GiveItemCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                      <Button Content="Give to everyone online" Command="{Binding Players.GiveItemToAllCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                    </WrapPanel>
+                    <TextBlock Classes="note" Text="Uses Rust's inventory.giveto. Items go into the player's inventory, or drop at their feet when it is full." />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Player actions -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Player actions" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button Content="Mute chat" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Mute" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Unmute" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Unmute" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Team info" Command="{Binding Players.PlayerActionCommand}" CommandParameter="TeamInfo" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Unlock all blueprints" Command="{Binding Players.PlayerActionCommand}" CommandParameter="UnlockBlueprints" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Reset blueprints" Command="{Binding Players.PlayerActionCommand}" CommandParameter="ResetBlueprints" IsEnabled="{Binding Players.IsRunning}" />
+                </WrapPanel>
+                <Border Height="1" Background="{DynamicResource BorderBrush}" />
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="fl" Margin="0" Text="Destructive: these cannot be undone" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="danger" Content="Clear inventory" Command="{Binding Players.PlayerActionCommand}" CommandParameter="ClearInventory" IsEnabled="{Binding Players.IsRunning}" />
+                    <Button Classes="danger" Content="Kill" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Kill" IsEnabled="{Binding Players.IsRunning}" />
+                  </WrapPanel>
                 </StackPanel>
-                <ListBox Height="230" ItemsSource="{Binding Players.GiveItems}" SelectedItem="{Binding Players.SelectedGiveItem}"
-                         Background="{DynamicResource BgDeepBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="svc:RustCatalogItem">
-                      <StackPanel Margin="2,1">
-                        <TextBlock Text="{Binding DisplayName}" FontSize="12" />
-                        <TextBlock Classes="sub mono"><Run Text="{Binding ShortName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Category, Mode=OneWay}" /></TextBlock>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
               </StackPanel>
-              <StackPanel Grid.Column="1">
-                <WrapPanel>
-                  <StackPanel Margin="0,0,8,8"><TextBlock Classes="fl" Text="Item short name" /><TextBox Width="190" FontFamily="Consolas,Menlo,monospace" ToolTip.Tip="Any Rust item short name works, for example rifle.ak or metal.fragments" Text="{Binding Players.GiveShortName}" /></StackPanel>
-                  <StackPanel Margin="0,0,8,8"><TextBlock Classes="fl" Text="Amount" /><TextBox Width="90" Text="{Binding Players.GiveAmount}" /></StackPanel>
-                  <StackPanel Margin="0,0,8,8"><TextBlock Classes="fl" Text="Skin ID (optional)" /><TextBox Width="140" FontFamily="Consolas,Menlo,monospace" ToolTip.Tip="Steam Workshop skin ID" Text="{Binding Players.GiveSkin}" /></StackPanel>
-                </WrapPanel>
-                <WrapPanel>
-                  <TextBlock Text="Quick amount:" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                  <Button Content="1" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
-                  <Button Content="10" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
-                  <Button Content="100" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
-                  <Button Content="1000" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
-                  <Button Content="10000" Padding="8,2" MinHeight="0" Margin="0,0,4,0" Click="GiveAmountPreset_Click" />
-                </WrapPanel>
-                <WrapPanel Margin="0,8,0,0">
-                  <Button Content="Give to target" Classes="primary" Margin="0,0,6,0" Command="{Binding Players.GiveItemCommand}" IsEnabled="{Binding Players.IsRunning}" />
-                  <Button Content="Give to everyone online" Command="{Binding Players.GiveItemToAllCommand}" IsEnabled="{Binding Players.IsRunning}" />
-                </WrapPanel>
-                <TextBlock Classes="sub" TextWrapping="Wrap" Margin="0,8,0,0" Text="Uses Rust's inventory.giveto. Items go into the player's inventory, or drop at their feet when it is full." />
+            </Border>
+
+            <!-- Teleport -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="title" Text="Teleport" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <StackPanel>
+                    <TextBlock Classes="fl" Text="Move the target to this player (name or Steam64 ID, or use the pin button on Playing now)" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding Players.TeleportDestination}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Teleport" Classes="primary" VerticalAlignment="Bottom" Command="{Binding Players.TeleportPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                </Grid>
               </StackPanel>
-            </Grid>
+            </Border>
 
-            <TextBlock Classes="section" Text="Player actions" Margin="0,0,0,8" />
-            <WrapPanel Margin="0,0,0,14">
-              <Button Content="🔇 Mute chat" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Mute" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="🔊 Unmute" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Unmute" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="👥 Team info" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="TeamInfo" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="📘 Unlock all blueprints" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="UnlockBlueprints" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="Reset blueprints" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="ResetBlueprints" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Classes="danger" Content="🧹 Clear inventory" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="ClearInventory" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Classes="danger" Content="💀 Kill" Margin="0,0,6,6" Command="{Binding Players.PlayerActionCommand}" CommandParameter="Kill" IsEnabled="{Binding Players.IsRunning}" />
-            </WrapPanel>
+            <!-- Roles and access -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="title" Text="Roles and access" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button Content="Make moderator" Command="{Binding Players.SetModeratorCommand}" CommandParameter="True" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Remove moderator" Command="{Binding Players.SetModeratorCommand}" CommandParameter="False" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="Skip queue" ToolTip.Tip="Lets this Steam64 ID skip the join queue" Command="{Binding Players.SkipQueueCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="List mutes" Command="{Binding Players.ListMutesCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Content="List Rust bans" Command="{Binding Players.ListBansCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                </WrapPanel>
+                <TextBlock Classes="note" Text="Moderator changes are saved with server.writecfg so they survive a restart." />
+              </StackPanel>
+            </Border>
 
-            <TextBlock Classes="section" Text="Teleport" Margin="0,0,0,8" />
-            <WrapPanel Margin="0,0,0,14">
-              <StackPanel Margin="0,0,8,0"><TextBlock Classes="fl" Text="Move the target to player (name or Steam64 ID, or 📍 on Playing now)" /><TextBox Width="300" Text="{Binding Players.TeleportDestination}" /></StackPanel>
-              <Button Content="Teleport" Classes="primary" VerticalAlignment="Bottom" Command="{Binding Players.TeleportPlayerCommand}" IsEnabled="{Binding Players.IsRunning}" />
-            </WrapPanel>
-
-            <TextBlock Classes="section" Text="Roles and access" Margin="0,0,0,8" />
-            <WrapPanel Margin="0,0,0,4">
-              <Button Content="Make moderator" Margin="0,0,6,6" Command="{Binding Players.SetModeratorCommand}" CommandParameter="True" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="Remove moderator" Margin="0,0,6,6" Command="{Binding Players.SetModeratorCommand}" CommandParameter="False" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="⏭ Skip queue" Margin="0,0,6,6" ToolTip.Tip="Lets this Steam64 ID skip the join queue" Command="{Binding Players.SkipQueueCommand}" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="List mutes" Margin="12,0,6,6" Command="{Binding Players.ListMutesCommand}" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="List Rust bans" Margin="0,0,6,6" Command="{Binding Players.ListBansCommand}" IsEnabled="{Binding Players.IsRunning}" />
-            </WrapPanel>
-            <TextBlock Classes="sub" Margin="0,0,0,14" Text="Moderator changes are saved with server.writecfg so they survive a restart." />
-
-            <TextBlock Classes="section" Text="Loadouts" Margin="0,0,0,8" />
-            <WrapPanel>
-              <StackPanel Margin="0,0,8,0"><TextBlock Classes="fl" Text="Loadout name" /><TextBox Width="180" Text="{Binding Players.LoadoutName}" /></StackPanel>
-              <Button Content="Deploy to target" Classes="primary" VerticalAlignment="Bottom" Margin="0,0,6,0" Command="{Binding Players.DeployLoadoutCommand}" IsEnabled="{Binding Players.IsRunning}" />
-              <Button Content="List loadouts" VerticalAlignment="Bottom" Command="{Binding Players.ListLoadoutsCommand}" IsEnabled="{Binding Players.IsRunning}" />
-            </WrapPanel>
-            <TextBlock Classes="sub" Margin="0,6,0,0" TextWrapping="Wrap" Text="Save a loadout in game with inventory.saveloadout &lt;name&gt; while wearing and holding the kit." />
+            <!-- Loadouts -->
+            <Border Classes="card" Margin="0">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="title" Text="Loadouts" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <StackPanel><TextBlock Classes="fl" Text="Loadout name" /><TextBox Text="{Binding Players.LoadoutName}" /></StackPanel>
+                  <Button Grid.Column="1" Content="Deploy to target" Classes="primary" VerticalAlignment="Bottom" Command="{Binding Players.DeployLoadoutCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                  <Button Grid.Column="2" Content="List loadouts" VerticalAlignment="Bottom" Command="{Binding Players.ListLoadoutsCommand}" IsEnabled="{Binding Players.IsRunning}" />
+                </Grid>
+                <TextBlock Classes="note" Text="Save a loadout in game with inventory.saveloadout &lt;name&gt; while wearing and holding the kit." />
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -321,6 +370,8 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="16,8">
             <TextBlock Classes="section" Text="Player statistics (top 50)" Margin="0,0,0,8" />
+            <TextBlock Text="No player statistics yet. Play time is recorded while the server is running and players are connected." FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding PlayerStatsList.Count, Converter={x:Static conv:NoItemsConverter.Instance}}" />
             <ItemsControl ItemsSource="{Binding PlayerStatsList}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="svc:PlayerStats">

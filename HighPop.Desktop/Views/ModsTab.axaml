@@ -117,42 +117,38 @@
         </StackPanel>
       </Border>
 
-      <!-- Plugin catalog -->
+      <!-- Plugin updates (catalog) -->
       <Border Classes="card">
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
-              <TextBlock Text="RogueRust plugin catalog" Classes="title" />
+              <TextBlock Text="RogueRust plugin updates" Classes="title" />
               <TextBlock Text="plugins.roguegaming.com.au" Classes="note" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button Content="Open site" Command="{Binding Mods.OpenPluginCatalogSiteCommand}" />
-              <Button Content="{Binding Mods.UpdateAllCatalogText}" Command="{Binding Mods.UpdateAllCatalogPluginsCommand}"
+              <Button Content="{Binding Mods.UpdateAllCatalogText}" Classes="primary" Command="{Binding Mods.UpdateAllCatalogPluginsCommand}"
                       IsEnabled="{Binding Mods.CanUpdateAllCatalogPlugins}" />
-              <Button Content="Load catalog" Command="{Binding Mods.RefreshPluginCatalogCommand}"
+              <Button Content="Check again" Command="{Binding Mods.RefreshPluginCatalogCommand}"
                       IsEnabled="{Binding !Mods.PluginCatalogLoading}" />
             </StackPanel>
           </Grid>
-          <TextBlock Text="{Binding Mods.PluginCatalogStatus}" TextWrapping="Wrap" Opacity="0.8" />
-          <ItemsControl ItemsSource="{Binding Mods.CatalogPlugins}">
+          <TextBlock Text="{Binding Mods.PluginCatalogStatus}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBlock Text="Every installed RogueRust plugin is on its latest version." FontSize="12" Foreground="{DynamicResource AccentGreenBrush}"
+                     IsVisible="{Binding Mods.ShowAllUpToDate}" />
+          <ItemsControl ItemsSource="{Binding Mods.UpdatablePlugins}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:RogueRustCatalogPlugin">
-                <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="5" Padding="10,7" Margin="0,0,0,5">
-                  <Grid ColumnDefinitions="*,220,Auto">
-                    <StackPanel Margin="0,0,10,0">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding VersionText}" Foreground="{DynamicResource AccentBlueBrush}" />
-                        <TextBlock Text="{Binding Category}" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
-                      </StackPanel>
-                      <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.8" TextWrapping="Wrap" />
+                <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="5" Padding="12,8" Margin="0,0,0,5">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="11" Foreground="{DynamicResource AccentGreenBrush}"
-                               VerticalAlignment="Center" TextWrapping="Wrap" />
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Docs" CommandParameter="{Binding}"
                               Command="{ReflectionBinding $parent[UserControl].DataContext.Mods.OpenCatalogPluginDocsCommand}" />
-                      <Button Content="{Binding ActionText}" CommandParameter="{Binding}"
+                      <Button Content="Update" Classes="primary" CommandParameter="{Binding}"
                               Command="{ReflectionBinding $parent[UserControl].DataContext.Mods.InstallCatalogPluginCommand}" />
                     </StackPanel>
                   </Grid>
@@ -163,32 +159,41 @@
         </StackPanel>
       </Border>
 
-      <!-- Installed plugins -->
+      <!-- Every plugin, A to Z, with versions -->
       <Border Classes="card">
         <StackPanel Spacing="8">
-          <TextBlock Text="Installed plugins" Classes="title" />
+          <TextBlock Text="{Binding Mods.AllPluginsHeader}" Classes="title" />
           <TextBlock Classes="note"
-                     Text="HighPop scans the Oxide and Carbon plugin folders. Disabled .off and .disabled files stay visible." />
-          <TextBlock Text="No plugins were found." Opacity="0.6"
-                     IsVisible="{Binding !InstalledPlugins.Count}" />
-          <ItemsControl ItemsSource="{Binding InstalledPlugins}">
+                     Text="Plugins from the RogueRust catalog plus everything in the Oxide and Carbon plugin folders, sorted A to Z. Disabled .off and .disabled files stay visible." />
+          <Grid ColumnDefinitions="*,130,130,140,110" Margin="12,4,12,0">
+            <TextBlock Text="Plugin" Classes="note" />
+            <TextBlock Grid.Column="1" Text="Installed" Classes="note" />
+            <TextBlock Grid.Column="2" Text="Latest" Classes="note" />
+            <TextBlock Grid.Column="3" Text="Status" Classes="note" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Mods.PluginEntries}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="svc:InstalledModPlugin">
-                <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="5" Padding="10,7" Margin="0,0,0,5">
-                  <Grid ColumnDefinitions="*,100,100,150">
-                    <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding FileName}" FontFamily="Consolas,Menlo,monospace" FontSize="10" Opacity="0.6" />
+              <DataTemplate x:DataType="svc:PluginListEntry">
+                <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="5" Padding="12,8" Margin="0,0,0,4">
+                  <Grid ColumnDefinitions="*,130,130,140,110">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DetailText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding Framework}" VerticalAlignment="Center" Opacity="0.8" />
-                    <TextBlock Grid.Column="2" Text="{Binding StateText}" VerticalAlignment="Center" Foreground="{DynamicResource AccentGreenBrush}" />
-                    <TextBlock Grid.Column="3" Text="{Binding LastModified, StringFormat='{}{0:g}'}"
-                               VerticalAlignment="Center" FontSize="11" Opacity="0.6" />
+                    <TextBlock Grid.Column="1" Text="{Binding InstalledText}" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding LatestText}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="3" Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AccentGreenBrush}" />
+                    <Button Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="84"
+                            HorizontalContentAlignment="Center" IsVisible="{Binding HasAction}"
+                            Content="{Binding ActionText}" CommandParameter="{Binding Catalog}"
+                            Command="{ReflectionBinding $parent[UserControl].DataContext.Mods.InstallCatalogPluginCommand}" />
                   </Grid>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock Text="No plugins found yet. Install Oxide or Carbon, then load the catalog." FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                     IsVisible="{Binding !Mods.PluginEntries.Count}" />
         </StackPanel>
       </Border>
 

@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.8", "application and release metadata report v1.5.8");
+Check(AppInfo.Version == "1.5.9", "application and release metadata report v1.5.9");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -213,6 +213,23 @@ Check(catalog.Count == 2
       && catalog[1].DocumentationUrl == "https://plugins.roguegaming.com.au/RogueRustServerInfo.html"
       && catalog[0] is { Name: "HeliCrash", Category: "World events" },
     "RogueRust plugin catalog parses categories, versions and trusted download links only, sorted A-Z");
+
+var entryCatalog = new[]
+{
+    new RogueRustCatalogPlugin { Name = "ServerInfo", Version = "1.1.3", FileName = "RogueRustServerInfo.cs", InstalledVersion = "1.1.0" },
+    new RogueRustCatalogPlugin { Name = "HeliCrash", Version = "1.0.9", FileName = "RogueRustHeliCrash.cs" },
+};
+var entryInstalled = new[]
+{
+    new InstalledModPlugin { Name = "RogueRustServerInfo", Framework = "Carbon", FileName = "RogueRustServerInfo.cs", IsEnabled = true, Version = "1.1.0" },
+    new InstalledModPlugin { Name = "Zeta", Framework = "Carbon", FileName = "Zeta.cs", IsEnabled = true },
+};
+var entries = PluginListEntry.Build(entryCatalog, entryInstalled);
+Check(entries.Count == 3
+      && entries[0].Name == "HeliCrash" && !entries[0].IsInstalled && entries[0].ActionText == "Install"
+      && entries[1].Name == "ServerInfo" && entries[1].IsInstalled && entries[1].UpdateAvailable && entries[1].ActionText == "Update"
+      && entries[2].Name == "Zeta" && !entries[2].HasAction,
+    "Plugin list merges catalog and installed plugins, sorted A-Z, with update flags");
 var liveCatalog = RogueRustPluginCatalogService.ParseCatalog("""
     <section id="plugins" class="catalogue">
       <section class="category" id="world">

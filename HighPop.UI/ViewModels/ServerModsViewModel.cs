@@ -238,7 +238,35 @@ public partial class ServerModsViewModel : BaseViewModel
     [ObservableProperty] private List<RogueRustCatalogPlugin> _catalogPlugins = [];
     [ObservableProperty] private bool _pluginCatalogLoading;
     [ObservableProperty] private string _pluginCatalogStatus =
-        $"Load the catalog to browse RogueRust plugins from {RogueGamingEndpoints.PluginsHost}.";
+        $"Checking {RogueGamingEndpoints.PluginsHost} for plugin updates…";
+
+    /// <summary>Installed catalog plugins with a newer published version; the only plugins the catalog card lists.</summary>
+    [ObservableProperty] private List<RogueRustCatalogPlugin> _updatablePlugins = [];
+    /// <summary>Every plugin, A to Z: catalog plugins (installed or not) plus installed files the catalog does not list.</summary>
+    [ObservableProperty] private List<PluginListEntry> _pluginEntries = [];
+
+    public bool HasPluginUpdates => UpdatablePlugins.Count > 0;
+    /// <summary>True once the catalog has loaded and nothing needs updating.</summary>
+    public bool ShowAllUpToDate => _catalogSource.Count > 0 && UpdatablePlugins.Count == 0;
+    public string AllPluginsHeader => PluginEntries.Count == 0
+        ? "All plugins"
+        : $"All plugins ({PluginEntries.Count})";
+
+    /// <summary>Loads the catalog the first time the Mods page is shown, so updates appear without a click.</summary>
+    internal void EnsureCatalogLoaded()
+    {
+        if (_catalogSource.Count > 0 || PluginCatalogLoading || Plugin?.GameId != "rust") return;
+        _ = RefreshPluginCatalogAsync();
+    }
+
+    private void RebuildPluginLists()
+    {
+        UpdatablePlugins = CatalogPlugins.Where(plugin => plugin.UpdateAvailable).ToList();
+        PluginEntries = PluginListEntry.Build(CatalogPlugins, ModManagerService.GetInstalledPlugins(Server.InstallPath));
+        OnPropertyChanged(nameof(HasPluginUpdates));
+        OnPropertyChanged(nameof(ShowAllUpToDate));
+        OnPropertyChanged(nameof(AllPluginsHeader));
+    }
 
     [RelayCommand]
     private async Task RefreshPluginCatalogAsync()
@@ -252,7 +280,7 @@ public partial class ServerModsViewModel : BaseViewModel
             CatalogPlugins = RogueRustPluginCatalogService.WithInstalledVersions(_catalogSource, Server.InstallPath);
             var updates = CatalogPlugins.Count(plugin => plugin.UpdateAvailable);
             var installed = CatalogPlugins.Count(plugin => plugin.IsInstalled);
-            PluginCatalogStatus = $"{CatalogPlugins.Count} plugins listed · {installed} installed · " +
+            PluginCatalogStatus = $"{CatalogPlugins.Count} plugins in the catalog · {installed} installed · " +
                                   (updates == 0 ? "all up to date" : $"{updates} update(s) available");
         }
         catch (Exception ex)
@@ -299,10 +327,14 @@ public partial class ServerModsViewModel : BaseViewModel
     public int CatalogUpdateCount => CatalogPlugins.Count(plugin => plugin.UpdateAvailable);
     public bool CanUpdateAllCatalogPlugins => CatalogUpdateCount > 0 && !ModBusy;
     public string UpdateAllCatalogText => CatalogUpdateCount > 0
-        ? $"⬆ Update all ({CatalogUpdateCount})"
-        : "✓ All up to date";
+        ? $"Update all ({CatalogUpdateCount})"
+        : "All up to date";
 
-    partial void OnCatalogPluginsChanged(List<RogueRustCatalogPlugin> value) => RaiseCatalogUpdateChanged();
+    partial void OnCatalogPluginsChanged(List<RogueRustCatalogPlugin> value)
+    {
+        RaiseCatalogUpdateChanged();
+        RebuildPluginLists();
+    }
     private void RaiseCatalogUpdateChanged()
     {
         OnPropertyChanged(nameof(CatalogUpdateCount));
@@ -389,8 +421,10 @@ public partial class ServerModsViewModel : BaseViewModel
     RogueRustStatus = ModManagerService.GetInstalledRogueRustVersion(Server.InstallPath) is { Length: > 0 } version
         ? $"Installed {version} · {RogueRustChannel} · {string.Join(" + ", ModManagerService.GetRogueRustInstallTargets(Server.InstallPath).Select(target => target.Framework))}"
         : $"Not installed · {RogueRustChannel} channel";
-    if (_catalogSource.Count > 0)
-        CatalogPlugins = RogueRustPluginCatalogService.WithInstalledVersions(_catalogSource, Server.InstallPath);
+        if (_catalogSource.Count > 0)
+            CatalogPlugins = RogueRustPluginCatalogService.WithInstalledVersions(_catalogSource, Server.InstallPath);
+        else
+            RebuildPluginLists(); // catalog not loaded yet: still list what is installed
         RaiseCanInstallChanged();
     }
 

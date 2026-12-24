@@ -647,7 +647,7 @@ public partial class MainViewModel : BaseViewModel
             try
             {
                 await _notifications.NotifyAsync(
-                    $"⬆️ HighPop {latest} is available",
+                    $"HighPop {latest} is available",
                     "A new version of HighPop Rust Manager has been released. Open HighPop to update.",
                     "#A855F7");
             }
@@ -692,7 +692,7 @@ public partial class MainViewModel : BaseViewModel
             UpdateAvailable      = true;
             LatestVersion        = latest;
             UpdateDownloadUrl    = url;
-            WgsUpdateCheckResult = $"⬆️ {latest} is available — click the badge in the title bar to update";
+            WgsUpdateCheckResult = $"{latest} is available. Click the badge in the title bar to update.";
         }
         else
         {

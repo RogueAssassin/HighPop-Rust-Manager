@@ -92,6 +92,21 @@
     <Setter Property="Background" Value="{DynamicResource SelectionActiveBrush}" />
   </Style>
 
+  <!-- Corner handle that resizes a multi-line text box -->
+  <Style Selector="Thumb.grip">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Margin" Value="0,0,2,2" />
+    <Setter Property="Cursor" Value="SizeNorthSouth" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Path Data="M 13,5 L 5,13 M 13,9 L 9,13" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.4" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
   <!-- Cards and pills -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource BgSurface2Brush}" />
