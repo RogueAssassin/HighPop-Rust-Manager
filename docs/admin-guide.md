@@ -105,7 +105,7 @@ briefly hit that limit.
 Each server has its own RogueRust channel in **Server → Configure → Mods**:
 
 - **Stable** is the default and is recommended for production servers.
-- **Testing** follows the current RogueRust development build and is intended for development servers.
+- **Testing** follows the current RogueRust development build and is intended for development servers. If the Testing build is older than Stable, HighPop installs Stable instead of downgrading you.
 
 HighPop reads the selected public channel manifest, validates that it identifies the expected channel, accepts downloads only from the RogueRust public release repository, verifies the DLL's SHA-256, and installs it transactionally. Oxide/uMod uses `RustDedicated_Data/Managed`; Carbon uses `carbon/extensions`. Existing DLLs receive bounded rollback copies.
 
@@ -113,12 +113,14 @@ The selected manifest is also passed to the Rust process, keeping RogueRust self
 
 ## RogueRust plugin catalog
 
-**Server → Configure → Mods → RogueRust plugin catalog** lists every plugin published on
-[plugins.roguegaming.com.au](https://plugins.roguegaming.com.au) with its category, current version,
-and the version installed on that server (read from the plugin's `[Info]` header). **Install**,
-**Update**, and **Reinstall** download the single `.cs` file into the active framework's plugins folder
+**Server → Configure → Mods** has two catalog cards. **RogueRust plugin updates** shows only the plugins that
+need attention, each with its installed and latest version, a **Docs** link and an **Update** button, plus
+**Update all (N)**, **Open site** and **Check again** at the top. **All plugins** at the bottom lists every
+plugin from [plugins.roguegaming.com.au](https://plugins.roguegaming.com.au) and every other plugin file in the
+folder, sorted A to Z, with its installed and latest version (read from the plugin's `[Info]` header).
+**Install**, **Update**, and **Reinstall** download the single `.cs` file into the active framework's plugins folder
 (`oxide/plugins` or `carbon/plugins`). Oxide/Carbon hot-load it, so a running server needs no restart.
-**Update all (N)** at the top of the card updates every installed plugin that has a newer version, one
+**Update all (N)** updates every installed plugin that has a newer version, one
 after another. It never installs plugins you do not have, and one failure does not stop the others.
 
 Downloads are accepted only from `https://plugins.roguegaming.com.au/plugins/<Name>.cs`, are size-capped,
@@ -163,6 +165,11 @@ name and choose **Copy User ID**. Keep the bot's channel staff-only as well.
 **Settings → Web Remote Control (HTTP API)** starts an HTTP API used by **Remote Machines** (one HighPop
 controlling servers on other PCs) and, if you enable it, a browser dashboard. Every `/api` request needs
 the API token or a dashboard user's token.
+
+To manage a machine from your gaming PC, either add it under **Remote Machines** (name, URL such as
+`http://192.168.1.20:8765`, and token), or open that URL in a browser and sign in to the dashboard with a
+HighPop user name and password (**Settings → Users**) or the access token. **Settings** shows the exact
+dashboard address with **Copy** and **Open in browser**, and each remote machine has an **Open dashboard** button.
 
 - A new install only answers on this computer. Tick **Allow other computers on the network to connect** (or run `highpop-server setup --allow-remote`) to reach it from elsewhere; slave mode always allows it.
 - The API is plain HTTP. HighPop adds a Windows Firewall rule for its port that admits only the local
