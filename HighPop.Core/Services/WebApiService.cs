@@ -240,6 +240,50 @@ public class WebApiService : IDisposable
             return;
         }
 
+        // Dashboard sign-in with a user name and password. Returns that user's token, so the page then
+        // talks to /api exactly as it does after pasting a token. Shares the token lock-out: misses
+        // cost half a second each and an address with too many is refused for ten minutes.
+        if (req.HttpMethod == "POST" && path == "/auth/login")
+        {
+            if (!DashboardEnabled) { resp.StatusCode = 403; await SendJson(resp, new { error = "Disabled" }); return; }
+            var from = req.RemoteEndPoint?.Address?.ToString() ?? "?";
+            if (IsAuthLocked(from))
+            {
+                resp.StatusCode = 429;
+                await SendJson(resp, new { error = "Too many failed attempts. Try again later." });
+                return;
+            }
+            if (req.ContentLength64 < 0 || req.ContentLength64 > 4096)
+            {
+                resp.StatusCode = 413;
+                await SendJson(resp, new { error = "Request body too large" });
+                return;
+            }
+            string loginName = string.Empty, loginPassword = string.Empty;
+            try
+            {
+                using var loginReader = new System.IO.StreamReader(req.InputStream);
+                using var loginDoc = JsonDocument.Parse(await loginReader.ReadToEndAsync());
+                loginName = loginDoc.RootElement.TryGetProperty("username", out var u) ? u.GetString() ?? "" : "";
+                loginPassword = loginDoc.RootElement.TryGetProperty("password", out var p) ? p.GetString() ?? "" : "";
+            }
+            catch (JsonException) { /* treated as a failed sign-in below */ }
+
+            WgsUser? loginUser = null;
+            if (loginName.Length > 0 && loginPassword.Length > 0 && Users != null
+                && Users.ValidatePassword(loginName.Trim(), loginPassword, out loginUser) && loginUser != null)
+            {
+                _authFailures.TryRemove(from, out _);
+                await SendJson(resp, new { token = loginUser.Token, username = loginUser.Username, role = loginUser.RoleLabel });
+                return;
+            }
+            var lockedNow = RegisterAuthFailure(from);
+            await Task.Delay(500);
+            resp.StatusCode = lockedNow ? 429 : 401;
+            await SendJson(resp, new { error = lockedNow ? "Too many failed attempts. Try again later." : "Wrong user name or password" });
+            return;
+        }
+
         // Serve UI page — only when dashboard is explicitly enabled
         if (path == "" || path == "/" || path == "/ui")
         {
@@ -748,6 +792,9 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 .field input:focus{border-color:#6EA8E8}
 .btn-full{width:100%;background:#2F6AB5;border:none;border-radius:6px;padding:10px;color:#fff;cursor:pointer;font-size:14px;font-weight:600}
 .btn-full:hover{background:#3A7BC8}
+.auth-msg{min-height:18px;margin:12px 0 0;font-size:12px;color:#E5736F}
+.auth-alt{display:block;margin-top:10px;font-size:12px;color:#6EA8E8;text-decoration:none}
+.auth-alt:hover{text-decoration:underline}
 /* Main layout */
 .main{padding:20px 24px;max-width:1440px;margin:0 auto}
 /* System bar */
@@ -873,11 +920,25 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 <div id="authWrap" class="auth-wrap">
   <div class="auth-card">
     <h2><img src="/favicon.ico" alt="HighPop" style="height:32px;vertical-align:middle;margin-right:8px"/>Dashboard</h2>
-    <div class="field"><label>Access Token</label>
-      <input type="password" id="tokInp" placeholder="Enter token…"
-             onkeydown="if(event.key==='Enter')connect()">
+    <div id="userFields">
+      <div class="field"><label>User name</label>
+        <input type="text" id="userInp" autocomplete="username" placeholder="admin"
+               onkeydown="if(event.key==='Enter')document.getElementById('passInp').focus()">
+      </div>
+      <div class="field"><label>Password</label>
+        <input type="password" id="passInp" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter')connect()">
+      </div>
+    </div>
+    <div id="tokenFields" style="display:none">
+      <div class="field"><label>Access Token</label>
+        <input type="password" id="tokInp" placeholder="Enter token…"
+               onkeydown="if(event.key==='Enter')connect()">
+      </div>
     </div>
     <button class="btn-full" onclick="connect()">Connect</button>
+    <p id="authMsg" class="auth-msg" role="alert"></p>
+    <a href="#" class="auth-alt" id="authAlt" onclick="toggleLoginMode();return false">Use an access token instead</a>
   </div>
 </div>
 
@@ -920,13 +981,44 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 let TOKEN='', refreshIv=null, logOffsets={}, logOpen={};
 
 // ── Auth ──────────────────────────────────────────────────────────────────
-function connect(){
-  TOKEN=(document.getElementById('tokInp').value||'').trim();
-  if(TOKEN){localStorage.setItem('highpop_token',TOKEN);document.getElementById('conBadge').textContent='Connecting…';loadAll();}
+let LOGIN_MODE=localStorage.getItem('highpop_login_mode')||'user';
+function setLoginMode(m){
+  LOGIN_MODE=m;localStorage.setItem('highpop_login_mode',m);
+  document.getElementById('userFields').style.display=m==='user'?'':'none';
+  document.getElementById('tokenFields').style.display=m==='token'?'':'none';
+  document.getElementById('authAlt').textContent=m==='user'?'Use an access token instead':'Sign in with a user name instead';
+  authMessage('');
+}
+function toggleLoginMode(){setLoginMode(LOGIN_MODE==='user'?'token':'user');}
+function authMessage(t){document.getElementById('authMsg').textContent=t||'';}
+async function connect(){
+  authMessage('');
+  const badge=document.getElementById('conBadge');
+  if(LOGIN_MODE==='user'){
+    const u=(document.getElementById('userInp').value||'').trim(),p=document.getElementById('passInp').value||'';
+    if(!u||!p){authMessage('Enter your user name and password.');return;}
+    badge.textContent='Signing in…';
+    try{
+      const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){badge.textContent='Not signed in';authMessage(j.error||'Sign-in failed.');return;}
+      TOKEN=j.token;localStorage.setItem('highpop_token',TOKEN);localStorage.setItem('highpop_user',u);
+      document.getElementById('passInp').value='';
+    }catch(e){badge.textContent='Not signed in';authMessage('Could not reach HighPop.');return;}
+  }else{
+    TOKEN=(document.getElementById('tokInp').value||'').trim();
+    if(!TOKEN){authMessage('Enter an access token.');return;}
+    localStorage.setItem('highpop_token',TOKEN);
+  }
+  badge.textContent='Connecting…';
+  loadAll();
 }
 (function(){
   const t=localStorage.getItem('highpop_token')||localStorage.getItem('wgs_token');
   if(t){TOKEN=t;document.getElementById('tokInp').value=t;}
+  const u=localStorage.getItem('highpop_user');
+  if(u)document.getElementById('userInp').value=u;
+  setLoginMode(LOGIN_MODE);
 })();
 
 // ── API ───────────────────────────────────────────────────────────────────
@@ -956,8 +1048,17 @@ async function loadAll(){
     document.getElementById('refreshTxt').textContent='Updated '+new Date().toLocaleTimeString('en');
     if(!refreshIv)refreshIv=setInterval(loadAll,5000);
   }catch(e){
-    document.getElementById('conBadge').textContent='No connection';
-    document.getElementById('conBadge').className='badge err';
+    const badge=document.getElementById('conBadge');
+    if(e===401||e===429){
+      // Rejected, not unreachable: go back to the sign-in screen and say why.
+      if(refreshIv){clearInterval(refreshIv);refreshIv=null;}
+      document.getElementById('appWrap').style.display='none';
+      document.getElementById('authWrap').style.display='';
+      badge.textContent='Not signed in';badge.className='badge';
+      authMessage(e===429?'Too many failed attempts. Try again later.':'That token or sign-in was not accepted.');
+    }else{
+      badge.textContent='No connection';badge.className='badge err';
+    }
   }
 }
 

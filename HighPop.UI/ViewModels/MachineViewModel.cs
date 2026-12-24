@@ -28,6 +28,19 @@ public partial class MachineViewModel : ObservableObject
 
     partial void OnIsOnlineChanged(bool value) => OnPropertyChanged(nameof(StatusText));
 
+    /// <summary>Opens the slave's web dashboard (the same address and port) in the default browser.</summary>
+    [RelayCommand]
+    private void OpenDashboard()
+    {
+        if (!Uri.TryCreate(Definition.Url, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
+
     public void UpdateServers(List<RemoteServerInfo> servers)
     {
         UiDispatcher.Post(() =>

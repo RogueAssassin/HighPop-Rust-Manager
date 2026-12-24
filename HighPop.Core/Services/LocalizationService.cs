@@ -74,7 +74,7 @@ public partial class LocalizationService : ObservableObject
 
     // ── Backups ────────────────────────────────────────────────────────
     public string BackupCreate       => "Create backup";
-    public string BackupRestore      => "↩ Restore";
+    public string BackupRestore      => "Restore";
     public string BackupCount        => "backups";
 
     // ── Info tab ───────────────────────────────────────────────────────

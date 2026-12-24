@@ -31,7 +31,7 @@ public sealed class RogueRustCatalogPlugin
         : UpdateAvailable
             ? $"Update available: v{InstalledVersion} → v{Version}"
             : InstalledVersion!.Length == 0 ? "Installed" : $"Installed v{InstalledVersion}";
-    public string ActionText => !IsInstalled ? "⬇ Install" : UpdateAvailable ? "⬆ Update" : "↻ Reinstall";
+    public string ActionText => !IsInstalled ? "Install" : UpdateAvailable ? "Update" : "Reinstall";
 
     public RogueRustCatalogPlugin WithInstalledVersion(string? installedVersion) => new()
     {
@@ -247,7 +247,8 @@ public sealed partial class RogueRustPluginCatalogService
         return 0;
     }
 
-    private static string? ReadInstalledVersion(string path)
+    /// <summary>Reads the [Info] version from a plugin file; null when the file is missing, empty when unreadable.</summary>
+    public static string? ReadInstalledVersion(string path)
     {
         try
         {

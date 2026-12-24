@@ -14,6 +14,7 @@
       <Setter Property="Padding" Value="16" />
       <Setter Property="Margin" Value="0,0,0,14" />
     </Style>
+    <Style Selector="NumericUpDown"><Setter Property="MinWidth" Value="150" /></Style>
     <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="15" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     <Style Selector="TextBlock.label"><Setter Property="FontSize" Value="12" /><Setter Property="Opacity" Value="0.7" /></Style>
     <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="12" /><Setter Property="Opacity" Value="0.6" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
@@ -63,7 +64,7 @@
                      Text="Checks every 60 seconds whether a running server answers queries. If it stops, the action below runs." />
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock Text="After" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding HealthCheckFailThreshold}" Minimum="1" Maximum="60" FormatString="0" Width="110" />
+            <NumericUpDown Value="{Binding HealthCheckFailThreshold}" Minimum="1" Maximum="60" FormatString="0" Width="150" />
             <TextBlock Text="failed checks, run" VerticalAlignment="Center" />
             <ComboBox ItemsSource="{Binding HealthCheckActions}" SelectedItem="{Binding HealthCheckAction}" Width="180" />
           </StackPanel>
@@ -102,7 +103,7 @@
         <Border Classes="card"><StackPanel Spacing="8">
           <TextBlock Text="Email notifications (SMTP)" Classes="title" />
           <CheckBox Content="Enable email notifications" IsChecked="{Binding EmailEnabled}" />
-          <Grid ColumnDefinitions="*,110,Auto" ColumnSpacing="10">
+          <Grid ColumnDefinitions="*,150,Auto" ColumnSpacing="10">
             <StackPanel Spacing="4"><TextBlock Text="SMTP host" Classes="label" /><TextBox Text="{Binding SmtpHost}" /></StackPanel>
             <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="Port" Classes="label" /><NumericUpDown Value="{Binding SmtpPort}" Minimum="1" Maximum="65535" FormatString="0" /></StackPanel>
             <CheckBox Grid.Column="2" Content="SSL/TLS" IsChecked="{Binding SmtpSsl}" VerticalAlignment="Bottom" />
@@ -125,13 +126,13 @@
           <CheckBox Content="Only warn when system RAM is critically low" IsChecked="{Binding CrashPredictionLowMemOnly}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Warn when free RAM drops below" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding CrashPredictionLowMemPercent}" Minimum="1" Maximum="100" FormatString="0.#" Width="110" />
+            <NumericUpDown Value="{Binding CrashPredictionLowMemPercent}" Minimum="1" Maximum="100" FormatString="0.#" Width="150" />
             <TextBlock Text="%" VerticalAlignment="Center" />
           </StackPanel>
           <CheckBox Content="Also warn when system CPU is critically high" IsChecked="{Binding CrashPredictionHighCpuOnly}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Warn when total CPU rises above" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding CrashPredictionHighCpuPercent}" Minimum="1" Maximum="100" FormatString="0.#" Width="110" />
+            <NumericUpDown Value="{Binding CrashPredictionHighCpuPercent}" Minimum="1" Maximum="100" FormatString="0.#" Width="150" />
             <TextBlock Text="%" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel></Border>
@@ -170,7 +171,7 @@
           <CheckBox Content="Enable Web API" IsChecked="{Binding WebApiEnabled}" />
           <CheckBox Content="Allow other computers on the network to connect (off = this computer only)" IsChecked="{Binding WebApiAllowRemote}" />
           <TextBlock Text="Slave mode always allows network access. The API is plain HTTP: use a trusted network, VPN or HTTPS proxy." Classes="label" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+          <Grid ColumnDefinitions="150,*" ColumnSpacing="10">
             <StackPanel Spacing="4"><TextBlock Text="Port" Classes="label" /><NumericUpDown Value="{Binding WebApiPort}" Minimum="1" Maximum="65535" FormatString="0" /></StackPanel>
             <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="Access token (blank = generate on save)" Classes="label" /><TextBox Text="{Binding WebApiToken}" PasswordChar="●" /></StackPanel>
           </Grid>
@@ -178,6 +179,13 @@
             <TextBlock Text="Status:" Opacity="0.7" />
             <TextBlock Text="{Binding WebApiStatus}" TextWrapping="Wrap" />
           </StackPanel>
+          <TextBlock Text="Dashboard address" Classes="label" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding WebApiAddress, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas,Menlo,monospace" />
+            <Button Grid.Column="1" Content="Copy" Command="{Binding CopyWebApiAddressCommand}" />
+            <Button Grid.Column="2" Content="Open in browser" Command="{Binding OpenWebApiAddressCommand}" IsEnabled="{Binding WebApiIsRunning}" />
+          </Grid>
+          <TextBlock Text="{Binding WebApiAddressHint}" Classes="note" />
         </StackPanel></Border>
 
         <!-- Slave -->

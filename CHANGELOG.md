@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.9
+
+- Player tools is now a set of readable cards (target, give items, actions, teleport, roles, loadouts) with larger item text and no emoji.
+- Configure > Mods: the plugin catalog card shows only plugins needing updates, with Update all, Open site and Check again. Every plugin is listed below with its installed and latest version.
+- The web dashboard signs in with a HighPop user name and password (an access token still works), and shows clear errors and lockouts.
+- Settings shows the dashboard address with Copy and Open in browser; remote machines have an Open dashboard button. Number boxes (ports) are wide enough to show the full value.
+- Extra start parameters, Notes and the template description can be resized by dragging the corner handle.
+- Removed leftover emoji and symbols from buttons and messages; added empty-state hints to Statistics and Config files.
+- Advanced metadata to v1.5.9.
+
 ## 1.5.8
 
 - Fixed the RogueRust plugin catalog loading no plugins: the plugin site changed its page layout, and HighPop now reads the current layout as well as the old one.

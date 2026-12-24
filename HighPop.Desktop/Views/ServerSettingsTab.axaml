@@ -71,14 +71,20 @@
 
           <StackPanel Grid.Row="7" Grid.ColumnSpan="3">
             <TextBlock Classes="label" Text="Extra start parameters" />
-            <TextBox Text="{Binding Server.CustomArgs}" AcceptsReturn="True" TextWrapping="Wrap" Height="80"
-                     FontFamily="Cascadia Code,Consolas,Menlo,monospace" FontSize="12" />
+            <Grid>
+              <TextBox Text="{Binding Server.CustomArgs}" AcceptsReturn="True" TextWrapping="Wrap" Height="96" MinHeight="60" Padding="8,6,22,6"
+                       FontFamily="Cascadia Code,Consolas,Menlo,monospace" FontSize="12" />
+              <Thumb Classes="grip" HorizontalAlignment="Right" VerticalAlignment="Bottom" DragDelta="ResizeGrip_DragDelta" ToolTip.Tip="Drag to resize" />
+            </Grid>
           </StackPanel>
 
           <StackPanel Grid.Row="8" Grid.ColumnSpan="3" Spacing="12">
             <StackPanel>
               <TextBlock Classes="label" Text="Notes" />
-              <TextBox Text="{Binding Server.Notes}" AcceptsReturn="True" TextWrapping="Wrap" Height="72" FontSize="12" />
+              <Grid>
+                <TextBox Text="{Binding Server.Notes}" AcceptsReturn="True" TextWrapping="Wrap" Height="96" MinHeight="60" Padding="8,6,22,6" FontSize="12" />
+                <Thumb Classes="grip" HorizontalAlignment="Right" VerticalAlignment="Bottom" DragDelta="ResizeGrip_DragDelta" ToolTip.Tip="Drag to resize" />
+              </Grid>
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="Custom server image" />
@@ -88,7 +94,7 @@
                 <Button FontSize="11" Height="28" Padding="10,0" Command="{Binding PickCustomImageCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="13" Height="13" /><TextBlock Text="Choose image" /></StackPanel>
                 </Button>
-                <Button Content="✕ Remove image" FontSize="11" Height="28" Padding="10,0" Command="{Binding RemoveCustomImageCommand}"
+                <Button Content="Remove image" FontSize="11" Height="28" Padding="10,0" Command="{Binding RemoveCustomImageCommand}"
                         IsVisible="{Binding HasCustomImage}" />
               </StackPanel>
             </StackPanel>
@@ -217,7 +223,10 @@
               <TextBlock Classes="label" Text="Tags (comma-separated)" Margin="0,6,0,2" />
               <TextBox Text="{Binding Config.TemplateTagsInput}" Margin="0,0,0,4" ToolTip.Tip="Tags separated by commas, e.g. pvp,hardcore,competitive" />
               <TextBlock Classes="label" Text="Description" Margin="0,0,0,2" />
-              <TextBox Text="{Binding Config.TemplateDescription}" Margin="0,0,0,6" ToolTip.Tip="Description (optional)" />
+              <Grid Margin="0,0,0,6">
+                <TextBox Text="{Binding Config.TemplateDescription}" AcceptsReturn="True" TextWrapping="Wrap" Height="72" MinHeight="48" Padding="8,6,22,6" ToolTip.Tip="Description (optional)" />
+                <Thumb Classes="grip" HorizontalAlignment="Right" VerticalAlignment="Bottom" DragDelta="ResizeGrip_DragDelta" ToolTip.Tip="Drag to resize" />
+              </Grid>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Command="{Binding Config.SaveAsTemplateCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="6"><ctl:StrokeIcon Data="{StaticResource IconSave}" Width="13" Height="13" /><TextBlock Text="Save as template" /></StackPanel>
@@ -263,7 +272,7 @@
                       </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                      <Button Content="↺" Width="32" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Apply this template"
+                      <Button Content="Apply" MinWidth="56" Padding="8,0" HorizontalContentAlignment="Center" ToolTip.Tip="Apply this template"
                               Command="{ReflectionBinding $parent[UserControl].DataContext.Config.ApplyTemplateCommand}" CommandParameter="{Binding}" />
                       <Button Width="32" Padding="0" HorizontalContentAlignment="Center" ToolTip.Tip="Clone template"
                               Command="{ReflectionBinding $parent[UserControl].DataContext.Config.CloneTemplateCommand}" CommandParameter="{Binding}">
