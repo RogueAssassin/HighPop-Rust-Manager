@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.10
+
+- Installing the RogueRust extension from the Testing channel no longer installs an older build: when the Testing manifest is older than Stable, HighPop installs Stable and says so.
+- Advanced metadata to v1.5.10.
+
 ## 1.5.9
 
 - Player tools is now a set of readable cards (target, give items, actions, teleport, roles, loadouts) with larger item text and no emoji.
