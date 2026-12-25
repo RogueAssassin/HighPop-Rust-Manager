@@ -29,7 +29,7 @@
 
 ## Quick start
 
-HighPop v1.5.11 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
+HighPop v1.5.12 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
 
 | Variant | Download from [Releases](../../releases/latest) | Run |
 |---|---|---|
@@ -92,6 +92,21 @@ Actions that need input open over the workspace, so you never lose your place.
   <img src="docs/screenshots/machines.png" alt="Remote machines" width="640"><br>
   <sub><b>Remote Machines</b>: control servers on other PCs running HighPop through its token-protected API.</sub>
 </p>
+
+### Web dashboard
+
+Turn on the Web API in **Settings** and open its address from any browser, including your gaming PC. Sign in with a HighPop user name and password or an access token. Servers are listed on the left; each one has Overview, Players, Console, Backups and Notes tabs, plus player moderation (kick, timed bans, mute, teleport, give items) for admins. The screenshots below use sample data.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dashboard-login.png" alt="Dashboard sign-in"><br><sub><b>Sign in</b> with a user name and password, or use an access token.</sub></td>
+    <td width="50%"><img src="docs/screenshots/dashboard-overview.png" alt="Dashboard server overview"><br><sub><b>Overview</b>: every server at a glance, with status, players, uptime and a CPU chart.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dashboard-console.png" alt="Dashboard console"><br><sub><b>Console</b>: the live server log with a command box and log download.</sub></td>
+    <td><img src="docs/screenshots/dashboard-players.png" alt="Dashboard players and player tools"><br><sub><b>Players</b>: who is online, one-click kick and ban, and the player tools panel.</sub></td>
+  </tr>
+</table>
 
 ## Features
 
