@@ -29,7 +29,7 @@
 
 ## Quick start
 
-HighPop v1.5.9 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
+HighPop v1.5.10 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
 
 | Variant | Download from [Releases](../../releases/latest) | Run |
 |---|---|---|
@@ -49,25 +49,28 @@ Each server has a sidebar with six groups. Pages are built the first time you op
 
 | Group | Pages |
 |---|---|
-| 🖥 **Console** | Live console, Rust command reference |
-| 👥 **Players** | Playing now, player tools, chat & reports, moderation, history, statistics, activity |
-| 🛠 **Configure** | Server settings, Rust settings, config files, mods |
-| ⏱ **Automation** | Lifecycle rules, schedule, backups, log watcher |
-| 📈 **Monitoring** | Server info, charts, action log |
-| 📂 **Files** | File browser for the server folder |
+| **Console** | Live console, Rust command reference |
+| **Players** | Playing now, player tools, chat & reports, moderation, history, statistics, activity |
+| **Configure** | Server settings, Rust settings, config files, mods |
+| **Automation** | Lifecycle rules, schedule, backups, log watcher |
+| **Monitoring** | Server info, charts, action log |
+| **Files** | File browser for the server folder |
 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/players.png" alt="Players page"><br><sub><b>Players</b>: kick, timed bans, staff notes, whitelist and bulk moderation, plus live chat and F7 reports.</sub></td>
-    <td width="50%"><img src="docs/screenshots/configure-settings.png" alt="Server settings"><br><sub><b>Configure → Settings</b>: name, ports with live validation, passwords and launch options.</sub></td>
+    <td width="50%"><img src="docs/screenshots/configure-settings.png" alt="Server settings"><br><sub><b>Configure → Settings</b>: name, ports with live validation, passwords and launch options, with notes and start parameters you can drag larger.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/configure-rust.png" alt="Rust settings"><br><sub><b>Configure → Rust</b>: custom join domain with DNS check, Steam branch and server browser tags.</sub></td>
-    <td><img src="docs/screenshots/configure-mods.png" alt="Mod manager"><br><sub><b>Configure → Mods</b>: one-click Oxide or Carbon, the RogueRust extension and the plugin catalog.</sub></td>
+    <td><img src="docs/screenshots/configure-mods.png" alt="Mod manager"><br><sub><b>Configure → Mods</b>: one-click Oxide or Carbon, the RogueRust extension, plugins needing updates with <b>Update all</b>, and every plugin with its version below.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/automation.png" alt="Automation page"><br><sub><b>Automation</b>: auto-start, always-on recovery, wake on demand, crash restarts and safe live updates.</sub></td>
     <td><img src="docs/screenshots/monitoring-info.png" alt="Monitoring info"><br><sub><b>Monitoring → Info</b>: installed build, mod framework, WebRCON state and shortcuts to logs and config.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/player-tools.png" alt="Player tools"><br><sub><b>Players → Player tools</b>: target a player, give items from a searchable list, run player actions, teleport, manage roles and apply loadouts.</sub></td>
   </tr>
 </table>
 
@@ -96,14 +99,14 @@ Actions that need input open over the workspace, so you never lose your place.
 |---|---|
 | **Setup** | SteamCMD and Rust install with live progress, independent server folders, templates, port clash checks and profile import/export |
 | **Lifecycle** | Start, safe stop (save then quit), force stop, restart, auto-start, always-on recovery, crash-loop protection and reattach after a HighPop restart |
-| **Console** | Live filtered console that stays on the newest line (including after RDP reconnects), Command / 💬 Chat switch, delivery-confirmed `say`, export and quick commands |
+| **Console** | Live filtered console that stays on the newest line (including after RDP reconnects), Command / Chat switch, delivery-confirmed `say`, export and quick commands |
 | **Players** | Live server strip (players, queue, FPS, entities), health, IP, family share and anti-hack flags, give menu, teleport, mute, kill, blueprints, loadouts, bans and notes |
 | **Configuration** | `server.cfg` editor that keeps your comments, world size, tags, Steam branch, custom maps, CPU affinity, priority and RAM limits |
-| **Mods** | Oxide/uMod and Carbon install and detection, live plugin reload, RogueRust Stable/Testing channels and a one-click plugin catalog |
+| **Mods** | Oxide/uMod and Carbon install and detection, live plugin reload, RogueRust Stable/Testing channels, and a plugin catalog that lists updates first with Update all |
 | **Backups and wipes** | Full and incremental ZIP backups, retention, pre-wipe safety backups, safe restore, map wipe and full wipe |
 | **Automation** | Scheduled restarts, updates, backups, wipes, broadcasts and commands, with in-game countdowns |
 | **Monitoring** | CPU, RAM, network and player charts, health checks with recovery restarts, log watchers, crash warnings and support bundles with secrets removed |
-| **Remote** | Optional token-protected REST API and dashboard (local-subnet firewall rule, token lockout), Discord status boards and admin-only controls, webhooks, email alerts and multi-machine control |
+| **Remote** | Optional REST API and browser dashboard (sign in with a user name and password or a token, address shown in Settings) (local-subnet firewall rule, token lockout), Discord status boards and admin-only controls, webhooks, email alerts and multi-machine control |
 | **Windows** | Portable folder, system tray, start with Windows (no administrator needed), firewall rules, optional UPnP and verified in-place updates |
 | **Linux** | Desktop app (AppImage, `.deb`, script install) and a headless systemd service with a command-line tool; the `.deb` and AppImage keep data in `~/.local/share/highpop` or `/var/lib/highpop` |
 | **Light on resources** | Releases idle memory when minimised to the tray (about 55 MB in testing) and only redraws charts while they are on screen |

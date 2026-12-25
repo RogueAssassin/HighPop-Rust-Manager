@@ -230,18 +230,13 @@ public sealed class ModManagerService
             throw new InvalidOperationException("Install Oxide/uMod or Carbon before installing the RogueRust extension.");
 
         channel = NormalizeRogueRustChannel(channel);
-        var manifestUrl = GetRogueRustManifestUrl(channel);
-        Report(progress, 0, $"Resolving the RogueRust {channel} channel...");
-        using var request = new HttpRequestMessage(HttpMethod.Get, manifestUrl);
-        request.Headers.UserAgent.ParseAdd($"HighPop-Rust-Manager/{AppInfo.Version}");
-        using var response = await Http.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        using var manifest = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = manifest.RootElement;
+        var (manifest, manifestChannel, effectiveChannel) = await ReadRogueRustManifestAsync(channel, progress);
+        channel = effectiveChannel;
+        using var manifestDoc = manifest;
+        var root = manifestDoc.RootElement;
         var version = root.GetProperty("Version").GetString();
         var downloadUrl = root.GetProperty("DownloadUrl").GetString();
         var expected = root.GetProperty("Sha256").GetString();
-        var manifestChannel = root.GetProperty("Channel").GetInt32();
         var expectedChannel = channel == "Testing" ? 1 : 0;
         if (string.IsNullOrWhiteSpace(version) || manifestChannel != expectedChannel)
             throw new InvalidDataException($"The RogueRust {channel} manifest is invalid or identifies another channel.");
@@ -254,6 +249,44 @@ public sealed class ModManagerService
         var frameworks = string.Join(" and ", targets.Select(target => target.Framework));
         Report(progress, 100, $"RogueRust {version} ({channel}) installed for {frameworks}. Restart Rust to load it.");
         return version;
+    }
+
+    private static async Task<JsonDocument> FetchRogueRustManifestAsync(string url)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd($"HighPop-Rust-Manager/{AppInfo.Version}");
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    }
+
+    private static DateTime ManifestPublished(JsonElement root) =>
+        root.TryGetProperty("PublishedUtc", out var p) && p.TryGetDateTime(out var d) ? d : DateTime.MinValue;
+
+    /// <summary>
+    /// Reads the manifest for a channel. A Testing manifest older than the Stable one is stale
+    /// (testing builds are normally ahead), and installing it would be a downgrade, so Stable is used instead.
+    /// </summary>
+    private static async Task<(JsonDocument Manifest, int ManifestChannel, string Channel)> ReadRogueRustManifestAsync(
+        string channel, IProgress<(int pct, string msg)>? progress)
+    {
+        Report(progress, 0, $"Resolving the RogueRust {channel} channel...");
+        var manifest = await FetchRogueRustManifestAsync(GetRogueRustManifestUrl(channel));
+        if (channel != "Testing")
+            return (manifest, manifest.RootElement.GetProperty("Channel").GetInt32(), channel);
+
+        JsonDocument? stable = null;
+        try { stable = await FetchRogueRustManifestAsync(RogueRustStableManifestUrl); }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException) { }
+
+        if (stable != null && ManifestPublished(manifest.RootElement) < ManifestPublished(stable.RootElement))
+        {
+            manifest.Dispose();
+            Report(progress, 5, "The Testing build is older than Stable, so Stable is being installed instead.");
+            return (stable, stable.RootElement.GetProperty("Channel").GetInt32(), "Stable");
+        }
+        stable?.Dispose();
+        return (manifest, manifest.RootElement.GetProperty("Channel").GetInt32(), channel);
     }
 
     internal static string NormalizeRogueRustChannel(string? channel) =>
