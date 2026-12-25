@@ -409,6 +409,25 @@ try
     catch (InvalidOperationException ex) { refused = ex.Message.Contains("Ferrite"); }
     Check(ModManagerService.IsFerriteInstall(ferriteRoot) && refused,
         "a Ferrite server is detected and the Unity Oxide build is refused");
+
+    // Leftover Unity Oxide files must not count on Ferrite; the .oxide folder is what loads.
+    var unityManaged = Path.Combine(ferriteRoot, "RustDedicated_Data", "Managed");
+    Directory.CreateDirectory(unityManaged);
+    File.Copy(Environment.ProcessPath!, Path.Combine(unityManaged, "Oxide.Rust.dll"));
+    Check(ModManagerService.GetInstalledOxideVersion(ferriteRoot) == null,
+        "Unity Oxide files left on a Ferrite server are not reported as installed");
+    var dotOxide = Path.Combine(ferriteRoot, "oxide", ".oxide");
+    Directory.CreateDirectory(dotOxide);
+    File.Copy(Environment.ProcessPath!, Path.Combine(dotOxide, "Oxide.Rust.dll"));
+    var extensions = Path.Combine(ferriteRoot, "oxide", "extensions");
+    Check(ModManagerService.GetInstalledOxideVersion(ferriteRoot) != null
+          && ModManagerService.GetRogueRustInstallTargets(ferriteRoot).Single().Directory == extensions
+          && ModManagerService.GetActiveFrameworkPaths(ferriteRoot)!.ExtensionDirectory == extensions,
+        "Ferrite Oxide is detected and its extensions folder is oxide/extensions");
+    File.Delete(record);
+    Directory.CreateDirectory(Path.Combine(ferriteRoot, "bin"));
+    File.WriteAllText(Path.Combine(ferriteRoot, "bin", "Ferrite.Engine.dll"), string.Empty);
+    Check(ModManagerService.IsFerriteInstall(ferriteRoot), "a Ferrite server without an install record is still detected");
 }
 finally
 {

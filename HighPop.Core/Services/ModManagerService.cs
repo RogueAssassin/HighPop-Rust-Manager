@@ -423,7 +423,7 @@ public sealed class ModManagerService
             // Preserve detection if a framework was removed after RogueRust was installed.
             dll = new[]
             {
-                Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Ext.RogueRust.dll"),
+                Path.Combine(OxideExtensionDirectory(installPath), "Oxide.Ext.RogueRust.dll"),
                 Path.Combine(installPath, "carbon", "extensions", "Oxide.Ext.RogueRust.dll"),
             }.FirstOrDefault(File.Exists);
         }
@@ -446,7 +446,7 @@ public sealed class ModManagerService
     {
         var targets = new List<RogueRustInstallTarget>();
         if (GetInstalledOxideVersion(installPath) != null)
-            targets.Add(new("Oxide/uMod", Path.Combine(installPath, "RustDedicated_Data", "Managed")));
+            targets.Add(new("Oxide/uMod", OxideExtensionDirectory(installPath)));
         if (IsCarbonInstalled(installPath))
             targets.Add(new("Carbon", Path.Combine(installPath, "carbon", "extensions")));
         return targets;
@@ -457,10 +457,20 @@ public sealed class ModManagerService
         // Oxide.Core has an independent, slower-moving version (for example 2.0.4143).
         // The Rust extension version tracks current Rust compatibility and is the version
         // published on the uMod Rust download page (for example 2.0.7723).
-        var dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Rust.dll");
-        if (!File.Exists(dll))
-            dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Core.dll");
-        if (!File.Exists(dll)) dll = Path.Combine(installPath, "oxide", "Oxide.Core.dll");
+        // Ferrite Oxide keeps its assemblies in oxide/.oxide. A folder that moved from Unity to Ferrite can
+        // still hold the old Unity ones, which the server no longer loads, so only one layout is checked.
+        string dll;
+        if (IsFerriteInstall(installPath))
+        {
+            dll = Path.Combine(installPath, "oxide", ".oxide", "Oxide.Rust.dll");
+        }
+        else
+        {
+            dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Rust.dll");
+            if (!File.Exists(dll))
+                dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Core.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(installPath, "oxide", "Oxide.Core.dll");
+        }
         if (!File.Exists(dll)) return null;
         try
         {
@@ -514,7 +524,7 @@ public sealed class ModManagerService
                 Path.Combine(installPath, "oxide"),
                 Path.Combine(installPath, "oxide", "plugins"),
                 Path.Combine(installPath, "oxide", "config"),
-                Path.Combine(installPath, "RustDedicated_Data", "Managed"))
+                OxideExtensionDirectory(installPath))
             : new ModFrameworkPaths(
                 "Carbon",
                 Path.Combine(installPath, "carbon"),
@@ -635,13 +645,18 @@ public sealed class ModManagerService
             throw new InvalidOperationException("Install the Rust dedicated server before installing a mod framework.");
     }
 
+    private static string OxideExtensionDirectory(string installPath) => IsFerriteInstall(installPath)
+        ? Path.Combine(installPath, "oxide", "extensions")
+        : Path.Combine(installPath, "RustDedicated_Data", "Managed");
+
     /// <summary>
     /// True when Steam installed this server from a Ferrite (.NET 11) branch: new-engine,
-    /// new-engine-release or new-engine-staging. Read from the install record, not from file names:
-    /// Unity server builds also ship some Ferrite.*.dll assemblies.
+    /// new-engine-release or new-engine-staging, or when it has bin/Ferrite.Engine.dll (a copied folder
+    /// without Steam's install record). Other Ferrite.*.dll names are no guide: Unity servers ship some.
     /// </summary>
     internal static bool IsFerriteInstall(string installPath)
     {
+        if (File.Exists(Path.Combine(installPath, "bin", "Ferrite.Engine.dll"))) return true;
         var record = Path.Combine(installPath, "steamapps", "appmanifest_258550.acf");
         try
         {
