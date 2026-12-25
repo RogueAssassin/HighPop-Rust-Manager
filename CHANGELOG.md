@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.13
+
+- Dashboard Console tab: a Command or Chat switch (Chat sends a server message with say and confirms it reached the game), quick buttons for Save world, Status, Server info, Ban list and Mute list, and Up/Down arrows to reuse earlier commands. Command replies show in the log.
+- Server messages (say) now wait for Rust to confirm delivery instead of timing out with no response.
+- Advanced metadata to v1.5.13.
+
 ## 1.5.12
 
 - Fixed the dashboard Console tab staying blank: the log box was hidden by a style rule. It now shows output, waits with a message until the first line arrives, and no longer starts duplicate refresh loops.

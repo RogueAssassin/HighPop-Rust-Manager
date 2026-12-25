@@ -1069,6 +1069,16 @@ public class ServerManagerService
         SetStatus(server, ServerStatus.Stopped);
     }
 
+    private static bool IsSayCommand(string command)
+    {
+        var text = command.TrimStart();
+        var end = text.IndexOfAny([' ', '\t']);
+        var name = end < 0 ? text : text[..end];
+        return name.Equals("say", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("global.say", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("chat.say", StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task SendCommandAsync(string serverId, string command)
     {
         if (!_running.TryGetValue(serverId, out var inst)) return;
@@ -1291,6 +1301,29 @@ public class ServerManagerService
                     if (rcon == null)
                     {
                         rconProblem = instance.LastRconError;
+                        break;
+                    }
+                    // Rust sends no reply to say, so a plain send would wait out the timeout and report
+                    // "no response". SayAsync confirms delivery from the chat broadcast instead.
+                    if (IsSayCommand(command))
+                    {
+                        if (RconService.SayText(command).Length == 0)
+                        {
+                            InjectLogLine(server.Id, "[Chat] Type a message after say.", ConsoleMessageType.Warning);
+                            return true;
+                        }
+                        var said = await rcon.SayAsync(command, TimeSpan.FromSeconds(4), cancellationToken).ConfigureAwait(false);
+                        if (!said.Sent)
+                            InjectLogLine(server.Id, $"[Chat] Not sent: {said.Reply}", ConsoleMessageType.Warning);
+                        else if (said.Delivered)
+                            InjectLogLine(server.Id, "[Chat] Delivered in game.", ConsoleMessageType.System);
+                        else
+                            InjectLogLine(server.Id,
+                                "[Chat] Rust accepted the message but did not broadcast it within 4 s. " +
+                                "A Carbon/Oxide plugin may be blocking server messages (OnServerMessage), or chat is disabled.",
+                                ConsoleMessageType.Warning);
+                        if (said.Sent) return true;
+                        if (!rcon.IsConnected) { instance.ReleaseRcon(rcon); continue; }
                         break;
                     }
                     var response = await rcon.SendCommandAsync(command, cancellationToken).ConfigureAwait(false);
