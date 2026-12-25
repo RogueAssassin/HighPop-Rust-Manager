@@ -964,6 +964,7 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 .log-box{display:none;background:#111316;border-top:1px solid #242930;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.5}
 .log-box.open{display:block}
 .log-line{color:#9299A4;white-space:pre-wrap;word-break:break-all}
+.log-wait{color:#6b7380;font-style:italic}
 .log-line.System{color:#6EA8E8}
 .log-line.Warning{color:#d29922}
 .log-line.Error{color:#E5716B}
@@ -1070,11 +1071,11 @@ table.pl td.ac{text-align:right;white-space:nowrap}
 .pt-grid label{display:block;font-size:11px;color:#9299A4;margin-bottom:3px}
 .pt-grid input,.pt-grid select{width:100%}
 .pt-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.itemsel,select{color-scheme:dark}
+.itemsel,select,.log-box,textarea{color-scheme:dark}
 .itemsel{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;color:#E8EAED;font-size:12px;padding:4px}
 .itemsel option{padding:3px 6px}
 .hint{font-size:11px;color:#9299A4;margin-top:6px}
-.con-pane .log-box{display:none;max-height:420px;min-height:220px;border:1px solid #242930;border-radius:6px}
+.con-pane .log-box{max-height:420px;min-height:220px;border:1px solid #242930;border-radius:6px}
 .con-pane .con-row{padding:10px 0 0;border-top:none}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:120}
 .modal{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:20px;width:min(420px,92vw)}
@@ -1718,33 +1719,38 @@ function toggleLog(id){
   if(box.classList.contains('open')){box.classList.remove('open');logOpen[id]=false;}
   else{openLog(id);}
 }
+const logTimer={};
 function openLog(id){
   const box=document.getElementById('log_'+id);
   if(!box)return;
   box.classList.add('open');
   logOpen[id]=true;
-  pollLog(id);
+  if(!box.children.length){
+    const w=document.createElement('div');w.className='log-line log-wait';w.textContent='Waiting for console output…';box.appendChild(w);
+  }
+  if(!logTimer[id])pollLog(id);
 }
 async function pollLog(id){
   const box=document.getElementById('log_'+id);
-  if(!box||!box.classList.contains('open'))return;
+  if(!box||!box.classList.contains('open')){logTimer[id]=null;return;}
   try{
     const offset=logOffsets[id]||0;
     const r=await api('servers/'+id+'/log?offset='+offset);
     if(r.lines&&r.lines.length>0){
+      box.querySelector('.log-wait')?.remove();
+      const atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
       r.lines.forEach((line,i)=>{
         const div=document.createElement('div');
         div.className='log-line '+(r.types[i]||'');
         div.textContent=line;
         box.appendChild(div);
       });
-      box.scrollTop=box.scrollHeight;
-      // Keep max 300 lines
-      while(box.children.length>300)box.removeChild(box.firstChild);
+      if(atEnd||offset===0)box.scrollTop=box.scrollHeight;
+      while(box.children.length>400)box.removeChild(box.firstChild);
     }
     logOffsets[id]=r.nextOffset;
   }catch(e){}
-  setTimeout(()=>pollLog(id),2000);
+  logTimer[id]=setTimeout(()=>pollLog(id),2000);
 }
 
 // ── Backup list ───────────────────────────────────────────────────────────

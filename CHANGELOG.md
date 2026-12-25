@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.12
+
+- Fixed the dashboard Console tab staying blank: the log box was hidden by a style rule. It now shows output, waits with a message until the first line arrives, and no longer starts duplicate refresh loops.
+- Added dashboard screenshots to the README.
+- Advanced metadata to v1.5.12.
+
 ## 1.5.11
 
 - The web dashboard now lists servers on the left and opens the selected one with Overview, Players, Console, Backups and Notes tabs.
