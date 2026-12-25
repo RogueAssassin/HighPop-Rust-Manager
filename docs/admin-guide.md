@@ -168,8 +168,15 @@ the API token or a dashboard user's token.
 
 To manage a machine from your gaming PC, either add it under **Remote Machines** (name, URL such as
 `http://192.168.1.20:8765`, and token), or open that URL in a browser and sign in to the dashboard with a
-HighPop user name and password (**Settings → Users**) or the access token. **Settings** shows the exact
+HighPop user name and password (**Settings → Users**, or `highpop-server user add <name> --role admin` on a headless host) or the access token. **Settings** shows the exact
 dashboard address with **Copy** and **Open in browser**, and each remote machine has an **Open dashboard** button.
+
+The dashboard lists your servers on the left; select one to open its **Overview**, **Players**, **Console**,
+**Backups** and **Notes** tabs. **Players** shows who is online (ping, time connected, health, anti-hack and
+family-share flags) with **Kick**, **Ban** and **Tools** buttons, and a **Player tools** panel to unban by SteamID,
+mute, kill, clear an inventory, unlock blueprints, skip the queue, teleport, give items from the item list
+(to one player or everyone online) and send a server message. Viewer accounts can look but not change anything.
+Every player action is recorded in the audit log with the account that made it.
 
 - A new install only answers on this computer. Tick **Allow other computers on the network to connect** (or run `highpop-server setup --allow-remote`) to reach it from elsewhere; slave mode always allows it.
 - The API is plain HTTP. HighPop adds a Windows Firewall rule for its port that admits only the local
