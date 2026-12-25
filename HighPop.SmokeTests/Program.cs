@@ -394,6 +394,27 @@ if (Environment.GetEnvironmentVariable("HIGHPOP_NETWORK_TESTS") == "1")
     }
 }
 
+var ferriteRoot = Path.Combine(Path.GetTempPath(), "highpop-ferrite-" + Guid.NewGuid().ToString("N"));
+try
+{
+    Directory.CreateDirectory(Path.Combine(ferriteRoot, "steamapps"));
+    File.WriteAllText(Path.Combine(ferriteRoot, "RustDedicated.exe"), string.Empty);
+    File.WriteAllText(Path.Combine(ferriteRoot, "RustDedicated"), string.Empty);
+    var record = Path.Combine(ferriteRoot, "steamapps", "appmanifest_258550.acf");
+    File.WriteAllText(record, "\"UserConfig\" { \"BetaKey\"\t\t\"public\" }");
+    Check(!ModManagerService.IsFerriteInstall(ferriteRoot), "a public-branch server is not treated as Ferrite");
+    File.WriteAllText(record, "\"UserConfig\" { \"BetaKey\"\t\t\"new-engine-release\" }");
+    var refused = false;
+    try { await new ModManagerService().InstallOxideAsync(rust, ferriteRoot); }
+    catch (InvalidOperationException ex) { refused = ex.Message.Contains("Ferrite"); }
+    Check(ModManagerService.IsFerriteInstall(ferriteRoot) && refused,
+        "a Ferrite server is detected and the Unity Oxide build is refused");
+}
+finally
+{
+    try { Directory.Delete(ferriteRoot, recursive: true); } catch { }
+}
+
 using (var carbonArchiveBytes = new MemoryStream())
 {
     using (var carbonArchive = new ZipArchive(carbonArchiveBytes, ZipArchiveMode.Create, leaveOpen: true))

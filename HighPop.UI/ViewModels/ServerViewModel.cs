@@ -116,7 +116,7 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
     public IReadOnlyList<string> RustServerProfileOptions { get; } =
         ["Community (Vanilla)", "Modded", "Development"];
     public IReadOnlyList<string> RustSteamBranchOptions { get; } =
-        ["public", "staging", "aux01"];
+        ["public", "staging", "aux01", "new-engine", "new-engine-release", "new-engine-staging"];
     public string EffectiveLogDirectory => IsRust
         ? RustPlugin.GetEffectiveLogDirectory(Server)
         : Server.LogDirectory;

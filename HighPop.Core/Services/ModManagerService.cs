@@ -61,6 +61,7 @@ public sealed class ModManagerService
         if (!plugin.GameId.Equals("rust", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("HighPop only installs Oxide for Rust.");
         EnsureRustInstalled(installPath);
+        EnsureUnityBuild(installPath, "Oxide");
 
         Report(progress, 0, "Resolving the latest public Oxide/uMod build for Rust...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
@@ -191,6 +192,7 @@ public sealed class ModManagerService
                 "https://github.com/CarbonCommunity/Carbon/releases, extract it into the server folder, and HighPop will detect it. " +
                 "Oxide can be installed from HighPop on Linux.");
         EnsureRustInstalled(installPath);
+        EnsureUnityBuild(installPath, "Carbon");
         Report(progress, 0, "Resolving the latest stable Carbon release...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
             CarbonReleaseRepo, CarbonWindowsAsset, progress, 15);
@@ -225,6 +227,7 @@ public sealed class ModManagerService
         IProgress<(int pct, string msg)>? progress = null)
     {
         EnsureRustInstalled(installPath);
+        EnsureUnityBuild(installPath, "RogueRust");
         var targets = GetRogueRustInstallTargets(installPath);
         if (targets.Count == 0)
             throw new InvalidOperationException("Install Oxide/uMod or Carbon before installing the RogueRust extension.");
@@ -630,6 +633,31 @@ public sealed class ModManagerService
     {
         if (!File.Exists(Path.Combine(installPath, HostPlatform.RustExecutableName)))
             throw new InvalidOperationException("Install the Rust dedicated server before installing a mod framework.");
+    }
+
+    /// <summary>
+    /// True when Steam installed this server from a Ferrite (.NET 11) branch: new-engine,
+    /// new-engine-release or new-engine-staging. Read from the install record, not from file names:
+    /// Unity server builds also ship some Ferrite.*.dll assemblies.
+    /// </summary>
+    internal static bool IsFerriteInstall(string installPath)
+    {
+        var record = Path.Combine(installPath, "steamapps", "appmanifest_258550.acf");
+        try
+        {
+            return File.Exists(record)
+                && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(record),
+                    "\"BetaKey\"\\s*\"new-engine[^\"]*\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static void EnsureUnityBuild(string installPath, string component)
+    {
+        if (IsFerriteInstall(installPath))
+            throw new InvalidOperationException(
+                $"This server is on a Rust Ferrite (new-engine) branch. HighPop only has the Unity build of {component}, " +
+                "which does not run on Ferrite, so nothing was installed. Install the Ferrite build by hand.");
     }
 
     private static void Report(IProgress<(int pct, string msg)>? progress, int pct, string message) =>
