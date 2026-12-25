@@ -61,7 +61,7 @@
         <ComboBox ItemsSource="{Binding RustSteamBranchOptions}" Text="{Binding RustSteamBranch}"
                   IsEditable="True" Width="260" />
         <TextBlock Classes="note"
-                   Text="Use public for a normal live server. staging and aux branches are test builds and may make the server appear as development. new-engine branches are Ferrite test builds; Unity plugins and frameworks do not run on them." />
+                   Text="Use public for a normal live server. staging and aux branches are test builds and may make the server appear as development. new-engine branches are Ferrite test builds; Unity frameworks do not run on them; on these, HighPop installs the Ferrite builds of Oxide and Carbon." />
         <Border Background="#2A1D0C" BorderBrush="{DynamicResource AccentYellowBrush}" BorderThickness="1" CornerRadius="5" Padding="10">
           <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AccentYellowBrush}"
                      Text="Official status is assigned by Facepunch. A community server cannot become Official through a launch argument or manager setting." />

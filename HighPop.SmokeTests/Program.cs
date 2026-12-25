@@ -405,10 +405,22 @@ try
     Check(!ModManagerService.IsFerriteInstall(ferriteRoot), "a public-branch server is not treated as Ferrite");
     File.WriteAllText(record, "\"UserConfig\" { \"BetaKey\"\t\t\"new-engine-release\" }");
     var refused = false;
-    try { await new ModManagerService().InstallOxideAsync(rust, ferriteRoot); }
+    try { await new ModManagerService().InstallRogueRustAsync(ferriteRoot, "Stable"); }
     catch (InvalidOperationException ex) { refused = ex.Message.Contains("Ferrite"); }
     Check(ModManagerService.IsFerriteInstall(ferriteRoot) && refused,
-        "a Ferrite server is detected and the Unity Oxide build is refused");
+        "a Ferrite server is detected and the Unity RogueRust build is refused");
+    Check(ModManagerService.FerriteBranch(ferriteRoot) is { } ferriteBranch
+          && ModManagerService.OxideFerriteUrl(ferriteBranch).Contains("/ferrite")
+          && ModManagerService.OxideFerriteUrl("new-engine-release").Contains("/ferrite-release/")
+          && ModManagerService.CarbonFerriteTag("new-engine-staging") == "rustbeta_staging_ferrite_build",
+        "Ferrite framework builds follow the server's Rust branch");
+    var unmapped = 0;
+    foreach (var bad in new Action[] { () => ModManagerService.CarbonFerriteTag("new-engine"),
+                 () => ModManagerService.OxideFerriteUrl(null),
+                 () => ModManagerService.VerifyOxideFerriteDownload(new byte[] { 1, 2 }, 3, null),
+                 () => ModManagerService.VerifyOxideFerriteDownload(new byte[] { 1 }, 1, "\"00000000000000000000000000000000\"") })
+        try { bad(); } catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException) { unmapped++; }
+    Check(unmapped == 4, "unknown branches and damaged Oxide Ferrite downloads are refused");
 
     // Leftover Unity Oxide files must not count on Ferrite; the .oxide folder is what loads.
     var unityManaged = Path.Combine(ferriteRoot, "RustDedicated_Data", "Managed");

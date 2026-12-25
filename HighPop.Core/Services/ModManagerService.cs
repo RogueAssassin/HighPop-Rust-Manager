@@ -47,6 +47,7 @@ public sealed class ModManagerService
     internal static string OxideAsset => OperatingSystem.IsWindows() ? OxideWindowsAsset : OxideLinuxAsset;
     internal const string CarbonReleaseRepo  = "CarbonCommunity/Carbon";
     internal const string CarbonWindowsAsset = "Carbon.Windows.Release.zip";
+    internal const string CarbonFerriteWindowsAsset = "Carbon.Windows.Release.Ferrite.zip";
     private const long MaxFrameworkArchiveBytes = 200L * 1024 * 1024;
     internal const string RogueRustStableManifestUrl =
         "https://raw.githubusercontent.com/RogueAssassin/Oxide.Ext.RogueRust/main/update-manifest.json";
@@ -61,7 +62,11 @@ public sealed class ModManagerService
         if (!plugin.GameId.Equals("rust", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("HighPop only installs Oxide for Rust.");
         EnsureRustInstalled(installPath);
-        EnsureUnityBuild(installPath, "Oxide");
+        if (IsFerriteInstall(installPath))
+        {
+            await InstallFerriteOxideAsync(installPath, progress);
+            return;
+        }
 
         Report(progress, 0, "Resolving the latest public Oxide/uMod build for Rust...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
@@ -137,9 +142,10 @@ public sealed class ModManagerService
     }
 
     private static async Task<(VerifiedReleaseAsset Asset, byte[] Bytes)> DownloadVerifiedReleaseAssetAsync(
-        string repo, string assetName, IProgress<(int pct, string msg)>? progress, int progressPct)
+        string repo, string assetName, IProgress<(int pct, string msg)>? progress, int progressPct, string? tag = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/latest");
+        var release = tag == null ? "latest" : $"tags/{tag}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/{release}");
         request.Headers.UserAgent.ParseAdd($"HighPop-Rust-Manager/{AppInfo.Version}");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await Http.SendAsync(request);
@@ -192,12 +198,14 @@ public sealed class ModManagerService
                 "https://github.com/CarbonCommunity/Carbon/releases, extract it into the server folder, and HighPop will detect it. " +
                 "Oxide can be installed from HighPop on Linux.");
         EnsureRustInstalled(installPath);
-        EnsureUnityBuild(installPath, "Carbon");
-        Report(progress, 0, "Resolving the latest stable Carbon release...");
+        var ferrite = IsFerriteInstall(installPath);
+        var tag = ferrite ? CarbonFerriteTag(FerriteBranch(installPath)) : null;
+        Report(progress, 0, ferrite ? "Resolving the Carbon Ferrite build..." : "Resolving the latest stable Carbon release...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
-            CarbonReleaseRepo, CarbonWindowsAsset, progress, 15);
+            CarbonReleaseRepo, ferrite ? CarbonFerriteWindowsAsset : CarbonWindowsAsset, progress, 15, tag);
         Report(progress, 55, $"SHA-256 verified for {asset.Name} ({asset.Release}).");
-        ValidateCarbonArchive(bytes);
+        if (ferrite) ValidateArchive(bytes, "Carbon Ferrite", "carbon/managed/Carbon.dll", "preload/Carbon.Ferrite.dll");
+        else ValidateCarbonArchive(bytes);
         await ExtractArchiveAsync(bytes, installPath, "carbon", progress);
         Report(progress, 100, $"Carbon installed and verified ({asset.Release}). Restart Rust to load the framework.");
     }
@@ -219,6 +227,74 @@ public sealed class ModManagerService
         {
             throw new InvalidDataException("The downloaded Carbon Windows archive is invalid.", ex);
         }
+    }
+
+    // Ferrite (.NET 11) builds. Carbon publishes them as tagged GitHub pre-releases, one per Rust branch;
+    // Oxide publishes them only on downloads.oxidemod.com.
+    internal static string CarbonFerriteTag(string? branch) => branch switch
+    {
+        "new-engine-release" => "rustbeta_release_ferrite_build",
+        "new-engine-staging" => "rustbeta_staging_ferrite_build",
+        _ => throw new InvalidOperationException(
+            $"Carbon has no Ferrite build for the Rust branch '{branch ?? "unknown"}'. Use new-engine-release or " +
+            "new-engine-staging, and update the server through HighPop so Steam records the branch."),
+    };
+
+    internal static string OxideFerriteUrl(string? branch)
+    {
+        var channel = branch switch
+        {
+            "new-engine" => "ferrite",
+            "new-engine-release" => "ferrite-release",
+            "new-engine-staging" => "ferrite-staging",
+            _ => throw new InvalidOperationException(
+                $"Oxide has no Ferrite build for the Rust branch '{branch ?? "unknown"}'. Update the server through " +
+                "HighPop on a new-engine branch so Steam records it."),
+        };
+        return $"https://downloads.oxidemod.com/artifacts/Oxide.Rust/{channel}/Oxide.Rust.zip";
+    }
+
+    /// <summary>
+    /// uMod publishes no SHA-256 for these builds. The download is checked against the length and, when it is
+    /// a plain MD5, the ETag the server sends: that catches a damaged file, not a tampered one.
+    /// </summary>
+    internal static void VerifyOxideFerriteDownload(byte[] bytes, long? length, string? etag)
+    {
+        if (bytes.LongLength == 0 || bytes.LongLength > MaxFrameworkArchiveBytes || (length is { } expected && expected != bytes.LongLength))
+            throw new InvalidDataException("The Oxide Ferrite download is incomplete or has an unexpected size; nothing was installed.");
+        var tag = etag?.Trim('"');
+        if (tag is { Length: 32 } && tag.All(char.IsAsciiHexDigit)
+            && !Convert.ToHexString(MD5.HashData(bytes)).Equals(tag, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The Oxide Ferrite download does not match the server's checksum; nothing was installed.");
+    }
+
+    private async Task InstallFerriteOxideAsync(string installPath, IProgress<(int pct, string msg)>? progress)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new InvalidOperationException("HighPop only installs Oxide Ferrite on Windows. Install it by hand.");
+        var url = OxideFerriteUrl(FerriteBranch(installPath));
+        Report(progress, 10, "Downloading the Oxide Ferrite build from uMod...");
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd($"HighPop-Rust-Manager/{AppInfo.Version}");
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        VerifyOxideFerriteDownload(bytes, response.Content.Headers.ContentLength, response.Headers.ETag?.Tag);
+        ValidateArchive(bytes, "Oxide Ferrite", "oxide/.oxide/Oxide.Core.dll", "oxide/.oxide/Oxide.Rust.dll",
+            "preload/Oxide.Rust.Bootstrap.dll");
+        await ExtractArchiveAsync(bytes, installPath, "oxide", progress);
+        var installedVersion = GetInstalledOxideVersion(installPath)
+            ?? throw new InvalidDataException("Oxide extraction completed but Oxide.Rust.dll was not installed.");
+        Report(progress, 100, $"Oxide/uMod Rust {installedVersion} installed. Restart Rust to load it.");
+    }
+
+    internal static void ValidateArchive(byte[] bytes, string name, params string[] required)
+    {
+        using var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        var paths = archive.Entries.Select(entry => entry.FullName.Replace('\\', '/'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (required.FirstOrDefault(path => !paths.Contains(path)) is { } missing)
+            throw new InvalidDataException($"The downloaded {name} archive is missing {missing}.");
     }
 
     public async Task<string> InstallRogueRustAsync(
@@ -657,14 +733,21 @@ public sealed class ModManagerService
     internal static bool IsFerriteInstall(string installPath)
     {
         if (File.Exists(Path.Combine(installPath, "bin", "Ferrite.Engine.dll"))) return true;
+        return FerriteBranch(installPath) != null;
+    }
+
+    /// <summary>The new-engine branch Steam recorded for this install, or null.</summary>
+    internal static string? FerriteBranch(string installPath)
+    {
         var record = Path.Combine(installPath, "steamapps", "appmanifest_258550.acf");
         try
         {
-            return File.Exists(record)
-                && System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(record),
-                    "\"BetaKey\"\\s*\"new-engine[^\"]*\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!File.Exists(record)) return null;
+            var match = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(record),
+                "\"BetaKey\"\\s*\"(new-engine[^\"]*)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static void EnsureUnityBuild(string installPath, string component)
@@ -672,7 +755,7 @@ public sealed class ModManagerService
         if (IsFerriteInstall(installPath))
             throw new InvalidOperationException(
                 $"This server is on a Rust Ferrite (new-engine) branch. HighPop only has the Unity build of {component}, " +
-                "which does not run on Ferrite, so nothing was installed. Install the Ferrite build by hand.");
+                "which does not run on Ferrite, so nothing was installed. Copy the Ferrite build in by hand.");
     }
 
     private static void Report(IProgress<(int pct, string msg)>? progress, int pct, string message) =>
