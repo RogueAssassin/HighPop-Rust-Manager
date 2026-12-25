@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.11
+
+- The web dashboard now lists servers on the left and opens the selected one with Overview, Players, Console, Backups and Notes tabs.
+- Dashboard player tools: kick, ban (timed), unban, mute, kill, clear inventory, unlock blueprints, skip queue, teleport, give items from the item list, and server messages. Viewer accounts stay read-only and every action is audited.
+- `highpop-server user add|passwd|list` creates dashboard sign-ins on a headless host.
+- Advanced metadata to v1.5.11.
+
 ## 1.5.10
 
 - Installing the RogueRust extension from the Testing channel no longer installs an older build: when the Testing manifest is older than Stable, HighPop installs Stable and says so.

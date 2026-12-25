@@ -14,6 +14,7 @@ internal static class Cli
         highpop-server run                       run the supervisor (use this from systemd)
         highpop-server setup [--port N]          enable the Web API and create a token
         highpop-server list                      show server profiles
+        highpop-server user list|add|passwd      manage dashboard sign-ins (add <name> --role admin|viewer)
         highpop-server add <name> [--path DIR] [--autostart]
                                                  create a Rust server profile
         highpop-server install <name|id>         install or update Rust with SteamCMD
@@ -33,6 +34,7 @@ internal static class Cli
                 "run" => await new Host(HostServices.Build()).RunAsync(),
                 "setup" => Setup(args),
                 "list" => List(),
+                "user" => User(args),
                 "add" => Add(args),
                 "install" => await InstallAsync(args),
                 "autoupdate" => AutoUpdate(args),
@@ -86,6 +88,69 @@ internal static class Cli
         Console.WriteLine($"The access token is stored in {config.SettingsFile} (kept private; not printed here).");
         Console.WriteLine("Restart the host for the change to take effect.");
         return 0;
+    }
+
+    private static int User(string[] args)
+    {
+        var sub = args.Skip(1).FirstOrDefault()?.ToLowerInvariant() ?? "list";
+        var users = new UserService(new ConfigService());
+        var all = users.GetAll();
+        switch (sub)
+        {
+            case "list":
+                foreach (var u in all)
+                    Console.WriteLine($"{u.Username,-20} {u.RoleLabel,-7} {u.StatusLabel,-9} last sign-in: {u.LastLoginText}");
+                return 0;
+            case "add":
+            {
+                var name = args.Skip(2).FirstOrDefault(a => !a.StartsWith("--"))?.Trim();
+                if (string.IsNullOrEmpty(name)) { Console.Error.WriteLine("Usage: highpop-server user add <name> [--role admin|viewer] [--password TEXT]"); return 2; }
+                if (all.Any(u => u.Username.Equals(name, StringComparison.OrdinalIgnoreCase))) { Console.Error.WriteLine($"User '{name}' already exists. Use: highpop-server user passwd {name}"); return 1; }
+                var role = (Option(args, "--role") ?? "viewer").Equals("admin", StringComparison.OrdinalIgnoreCase) ? UserRole.Admin : UserRole.Viewer;
+                var password = Option(args, "--password") ?? ReadPassword();
+                if (!PasswordOk(password)) return 2;
+                users.CreateUser(name, password, role);
+                Console.WriteLine($"Created {role} user '{name}'. Sign in at the dashboard with this name and password.");
+                return 0;
+            }
+            case "passwd":
+            {
+                var name = args.Skip(2).FirstOrDefault(a => !a.StartsWith("--"))?.Trim();
+                var user = all.FirstOrDefault(u => u.Username.Equals(name ?? "", StringComparison.OrdinalIgnoreCase));
+                if (user == null) { Console.Error.WriteLine("No such user. List them with: highpop-server user list"); return 1; }
+                var password = Option(args, "--password") ?? ReadPassword();
+                if (!PasswordOk(password)) return 2;
+                users.ChangePassword(user.Id, password, "cli");
+                Console.WriteLine($"Password changed for '{user.Username}'.");
+                return 0;
+            }
+            default:
+                Console.Error.WriteLine("Usage: highpop-server user list | add <name> [--role admin|viewer] | passwd <name>");
+                return 2;
+        }
+    }
+
+    private static bool PasswordOk(string password)
+    {
+        if (password.Length >= 8) return true;
+        Console.Error.WriteLine("Use a password of at least 8 characters.");
+        return false;
+    }
+
+    /// <summary>Reads a password from the terminal without echoing it.</summary>
+    private static string ReadPassword()
+    {
+        Console.Write("Password: ");
+        var sb = new System.Text.StringBuilder();
+        if (Console.IsInputRedirected) { var line = Console.ReadLine() ?? ""; return line; }
+        ConsoleKeyInfo key;
+        while ((key = Console.ReadKey(intercept: true)).Key != ConsoleKey.Enter)
+        {
+            if (key.Key == ConsoleKey.Backspace) { if (sb.Length > 0) sb.Length--; }
+            else if (!char.IsControl(key.KeyChar)) sb.Append(key.KeyChar);
+        }
+        Console.WriteLine();
+        return sb.ToString();
     }
 
     private static int List()

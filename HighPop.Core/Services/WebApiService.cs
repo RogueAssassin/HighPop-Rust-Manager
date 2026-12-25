@@ -222,6 +222,16 @@ public class WebApiService : IDisposable
            && e.Count > MaxAuthFailures
            && DateTime.UtcNow - e.FirstUtc <= AuthFailureWindow;
 
+    /// <summary>Builds a Rust player action command; returns an error message, or null on success.</summary>
+    private static string? TryAction(RustPlayerAction action, string target, out string? command)
+    {
+        command = null;
+        if (string.IsNullOrWhiteSpace(target)) return "Choose a player.";
+        if (!RustPlayerCommands.TryPlayerAction(action, target, out var built, out var error)) return error;
+        command = built;
+        return null;
+    }
+
     private async Task HandleRequest(HttpListenerContext ctx)
     {
         var req  = ctx.Request;
@@ -407,7 +417,9 @@ public class WebApiService : IDisposable
                 if (srv == null) { resp.StatusCode = 404; await SendJson(resp, new { error = "Not found" }); return; }
                 var uptime  = GetUptime?.Invoke(sid);
                 var players = GetOnlinePlayers?.Invoke(sid)?.Select(p => new {
-                    p.Name, p.SteamId, p.Ping, p.ConnectedSeconds, p.ConnectedText }) ?? [];
+                    p.Name, p.SteamId, p.Ping, p.ConnectedSeconds, p.ConnectedText,
+                    Health = p.Health, Violation = p.ViolationLevel, FamilyShare = p.OwnerSteamId.Length > 0 && p.OwnerSteamId != p.SteamId,
+                    Address = isViewer ? "" : p.Address }) ?? [];
                 await SendJson(resp, new {
                     srv.Id, srv.DisplayName, srv.GameId, Status = srv.Status.ToString(),
                     srv.ServerPort, srv.MaxPlayers, srv.CurrentPlayers,
@@ -561,6 +573,104 @@ public class WebApiService : IDisposable
                 var nerr = SaveNote != null ? await SaveNote(serverId, notes) : "Not available";
                 if (nerr != null) { resp.StatusCode = 400; await SendJson(resp, new { error = nerr }); return; }
                 await SendJson(resp, new { ok = true });
+                return;
+            }
+
+            // GET /api/items?category=&q=   Rust item catalog for the Give menu
+            if (req.HttpMethod == "GET" && path == "/api/items")
+            {
+                var items = RustItemCatalog.Filter(req.QueryString["category"], req.QueryString["q"])
+                    .Take(400)
+                    .Select(i => new { i.ShortName, i.DisplayName, i.Category, i.DefaultAmount });
+                await SendJson(resp, new { Categories = RustItemCatalog.Categories, Items = items });
+                return;
+            }
+
+            // POST /api/servers/{id}/player   body: { action, steamId, name, reason, duration, shortName, amount, skin, destination }
+            var playerParts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (req.HttpMethod == "POST" && playerParts.Length == 4
+                && playerParts[0] == "api" && playerParts[1] == "servers" && playerParts[3] == "player")
+            {
+                if (isViewer) { resp.StatusCode = 403; await SendJson(resp, new { error = "Forbidden: Viewer role cannot moderate players" }); return; }
+                var serverId = playerParts[2];
+                var target = GetServers?.Invoke().FirstOrDefault(s => s.Id == serverId);
+                if (target == null) { resp.StatusCode = 404; await SendJson(resp, new { error = "Not found" }); return; }
+                if (target.Status != ServerStatus.Running) { resp.StatusCode = 409; await SendJson(resp, new { error = "The server is not running." }); return; }
+                if (target.GameId != "rust") { resp.StatusCode = 400; await SendJson(resp, new { error = "Player tools are only available for Rust servers." }); return; }
+
+                JsonElement body;
+                try
+                {
+                    using var pr = new System.IO.StreamReader(req.InputStream);
+                    var text = await pr.ReadToEndAsync();
+                    body = JsonDocument.Parse(text.Length > 0 ? text : "{}").RootElement.Clone();
+                }
+                catch (JsonException) { resp.StatusCode = 400; await SendJson(resp, new { error = "Invalid JSON" }); return; }
+
+                string Str(string key) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+                int Int(string key, int fallback) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(key, out var v) && v.TryGetInt32(out var n) ? n : fallback;
+                ulong Ulong(string key) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(key, out var v) && v.TryGetUInt64(out var n) ? n : 0;
+
+                var act   = Str("action").ToLowerInvariant();
+                var sid   = Str("steamId").Trim();
+                var pname = RustModerationCommands.CleanQuoted(Str("name"));
+                var who   = RustModerationCommands.IsSteamId(sid) ? sid : pname;
+                string? cmd = null, err = null;
+                var summary = act;
+
+                switch (act)
+                {
+                    case "kick":
+                        if (who.Length == 0) { err = "Choose a player."; break; }
+                        cmd = $"kick \"{who}\" \"{(Str("reason").Length == 0 ? "Kicked by admin" : RustModerationCommands.CleanQuoted(Str("reason")))}\"";
+                        break;
+                    case "ban":
+                        if (!RustModerationCommands.TryBuildBan(sid, pname, Str("reason"), Str("duration"), DateTime.UtcNow,
+                                out var banCmd, out _, out _, out var banErr)) { err = banErr; break; }
+                        cmd = banCmd;
+                        break;
+                    case "unban":
+                        if (!RustModerationCommands.IsSteamId(sid)) { err = "A 17-digit Steam64 ID is required."; break; }
+                        cmd = RustModerationCommands.Unban(sid);
+                        break;
+                    case "mute":            err = TryAction(RustPlayerAction.Mute, who, out cmd); break;
+                    case "unmute":          err = TryAction(RustPlayerAction.Unmute, who, out cmd); break;
+                    case "kill":            err = TryAction(RustPlayerAction.Kill, who, out cmd); break;
+                    case "clearinventory":  err = TryAction(RustPlayerAction.ClearInventory, who, out cmd); break;
+                    case "unlockblueprints":err = TryAction(RustPlayerAction.UnlockBlueprints, who, out cmd); break;
+                    case "teaminfo":        err = TryAction(RustPlayerAction.TeamInfo, who, out cmd); break;
+                    case "give":
+                        if (!RustPlayerCommands.TryGive(who, Str("shortName"), Int("amount", 1), Ulong("skin"), out var giveCmd, out var giveErr)) err = giveErr; else cmd = giveCmd;
+                        break;
+                    case "giveall":
+                        if (!RustPlayerCommands.TryGiveAll(Str("shortName"), Int("amount", 1), out var allCmd, out var allErr)) err = allErr; else cmd = allCmd;
+                        break;
+                    case "teleport":
+                        var dest = Str("destination").Trim();
+                        if (!RustPlayerCommands.TryTeleport(who, RustModerationCommands.IsSteamId(dest) ? dest : RustModerationCommands.CleanQuoted(dest), out var tpCmd, out var tpErr)) err = tpErr; else cmd = tpCmd;
+                        break;
+                    case "skipqueue":
+                        if (!RustPlayerCommands.TrySkipQueue(sid, out var sqCmd, out var sqErr)) err = sqErr; else cmd = sqCmd;
+                        break;
+                    case "message":
+                        var msg = RustModerationCommands.CleanQuoted(Str("reason"));
+                        if (msg.Length == 0) { err = "Type a message."; break; }
+                        cmd = $"say \"{msg}\"";
+                        break;
+                    default:
+                        err = "Unknown player action.";
+                        break;
+                }
+
+                if (err != null || string.IsNullOrEmpty(cmd))
+                {
+                    resp.StatusCode = 400;
+                    await SendJson(resp, new { error = err ?? "Nothing to send." });
+                    return;
+                }
+                Users?.WriteAudit(authedUser?.Username ?? "api", "player_" + act, $"server={serverId} target={who} cmd={cmd}");
+                await (SendCmd?.Invoke(serverId, cmd) ?? Task.CompletedTask);
+                await SendJson(resp, new { ok = true, action = summary });
                 return;
             }
 
@@ -905,6 +1015,78 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
   .sysbar{grid-template-columns:1fr 1fr}
   .hdr-title{font-size:14px}
 }
+/* Master-detail layout */
+.split{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
+.srv-side{background:#16191D;border:1px solid #2E343D;border-radius:6px;overflow:hidden;position:sticky;top:12px}
+.side-hdr{display:flex;gap:8px;padding:10px;border-bottom:1px solid #242930}
+.side-hdr input{flex:1;min-width:0;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:6px 9px;color:#E8EAED;font-size:12px;outline:none}
+.side-hdr input:focus{border-color:#6EA8E8}
+.srv-row{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1d2126}
+.srv-row:hover{background:#1b1f24}
+.srv-row.sel{background:#1f252c;border-left-color:#6EA8E8}
+.srv-row .dot{margin-top:0}
+.srv-row .rn{flex:1;min-width:0}
+.srv-row .rn b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srv-row .rn span{font-size:11px;color:#9299A4}
+.srv-row .rp{font-size:12px;color:#B4BAC3;font-variant-numeric:tabular-nums}
+.side-empty{padding:16px;font-size:12px;color:#9299A4}
+.srv{display:none}
+.srv.sel{display:block}
+.d-head{display:flex;align-items:center;gap:12px;padding:16px 18px;flex-wrap:wrap}
+.d-title{flex:1;min-width:160px}
+.d-actions{display:flex;gap:6px;flex-wrap:wrap}
+.d-actions .btn{padding:6px 12px}
+.tabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid #242930;border-bottom:1px solid #242930;background:#13161a;overflow-x:auto}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:#9299A4;padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:#E8EAED}
+.tab.on{color:#E8EAED;border-bottom-color:#6EA8E8}
+.pane{display:none;padding:16px 18px}
+.pane.on{display:block}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.ov-grid .stat{background:#111316;border:1px solid #242930;border-radius:6px;padding:10px 12px}
+.ov-grid .stat span{display:block;font-size:16px;margin-bottom:2px}
+.pane .spark{height:48px}
+.ptool-bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.ptool-bar input,.pt-grid input,.pt-grid select,.modal input,.modal select{background:#111316;border:1px solid #2E343D;border-radius:6px;padding:6px 9px;color:#E8EAED;font-size:12px;outline:none;min-width:0}
+.ptool-bar input:focus,.pt-grid input:focus,.pt-grid select:focus,.modal input:focus{border-color:#6EA8E8}
+.ptool-bar .grow{flex:1;min-width:140px}
+table.pl{width:100%;border-collapse:collapse;font-size:12px}
+table.pl th{text-align:left;font-size:10px;font-weight:600;color:#9299A4;padding:6px 8px;border-bottom:1px solid #2E343D;text-transform:uppercase;letter-spacing:.04em}
+table.pl td{padding:7px 8px;border-bottom:1px solid #1d2126;vertical-align:middle}
+table.pl tr.picked td{background:#1a2330}
+table.pl .nm{font-weight:600;color:#E8EAED}
+table.pl .id{font-family:Consolas,monospace;color:#9299A4;font-size:11px}
+table.pl td.ac{text-align:right;white-space:nowrap}
+.flag{display:inline-block;font-size:10px;border-radius:4px;padding:1px 6px;margin-left:6px;border:1px solid #2E343D;color:#E0A93A}
+.flag.bad{color:#E5716B;border-color:#B4443F}
+.btn.sm{padding:3px 9px;font-size:11px}
+.pt-box{margin-top:16px;border:1px solid #242930;border-radius:6px;background:#111316}
+.pt-box>summary{cursor:pointer;padding:10px 14px;font-size:13px;font-weight:600;list-style:none}
+.pt-box>summary::-webkit-details-marker{display:none}
+.pt-box[open]>summary{border-bottom:1px solid #242930}
+.pt-inner{padding:14px;display:grid;gap:16px}
+.pt-sec h4{font-size:11px;color:#9299A4;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
+.pt-grid label{display:block;font-size:11px;color:#9299A4;margin-bottom:3px}
+.pt-grid input,.pt-grid select{width:100%}
+.pt-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.itemsel,select{color-scheme:dark}
+.itemsel{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;color:#E8EAED;font-size:12px;padding:4px}
+.itemsel option{padding:3px 6px}
+.hint{font-size:11px;color:#9299A4;margin-top:6px}
+.con-pane .log-box{display:none;max-height:420px;min-height:220px;border:1px solid #242930;border-radius:6px}
+.con-pane .con-row{padding:10px 0 0;border-top:none}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:120}
+.modal{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:20px;width:min(420px,92vw)}
+.modal h3{font-size:15px;margin-bottom:12px}
+.modal label{display:block;font-size:12px;color:#9299A4;margin:10px 0 4px}
+.modal input,.modal select{width:100%}
+.modal .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.empty{font-size:12px;color:#9299A4;padding:10px 0}
+@media(max-width:860px){
+.split{grid-template-columns:1fr}
+.srv-side{position:static}
+}
 </style>
 </head>
 <body>
@@ -953,17 +1135,22 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
       <div class="sysc"><div class="lbl">BW ↓</div><div class="val" id="sNetIn">—</div></div>
       <div class="sysc"><div class="lbl">BW ↑</div><div class="val" id="sNetOut">—</div></div>
     </div>
-    <!-- Servers -->
-    <div class="sec-hdr">
-      <h2>Servers</h2>
-      <select class="sortsel" id="sortSel" onchange="setSortMode(this.value)">
-        <option value="name-asc">A → Z</option>
-        <option value="name-desc">Z → A</option>
-        <option value="game-asc">Game</option>
-        <option value="status">Status</option>
-      </select>
+    <!-- Servers: list on the left, selected server on the right -->
+    <div class="split">
+      <aside class="srv-side">
+        <div class="side-hdr">
+          <input id="srvFilter" placeholder="Find a server…" oninput="renderList()">
+          <select class="sortsel" id="sortSel" onchange="setSortMode(this.value)" aria-label="Sort servers">
+            <option value="name-asc">A → Z</option>
+            <option value="name-desc">Z → A</option>
+            <option value="game-asc">Game</option>
+            <option value="status">Status</option>
+          </select>
+        </div>
+        <div id="srvList"></div>
+      </aside>
+      <section id="srvGrid"></section>
     </div>
-    <div class="srv-grid" id="srvGrid"></div>
 
     <!-- Scheduled tasks -->
     <div class="sched-section" id="schedSection" style="display:none">
@@ -1099,88 +1286,180 @@ function sortServers(list){
   return arr;
 }
 
-let lastServerList=null;
+let lastServerList=null, selId=localStorage.getItem('highpopSel')||'';
+const tabOf={}, playersCache={}, pickedOf={};
 function renderServers(list){
   lastServerList=list;
   const sorted=sortServers(list);
+  if(!sorted.some(s=>s.Id===selId))selId=sorted.length?sorted[0].Id:'';
   const grid=document.getElementById('srvGrid');
-  const existing=new Set([...grid.querySelectorAll('.srv')].map(el=>el.dataset.id));
   const incoming=new Set(sorted.map(s=>s.Id));
-  // Remove stale cards
-  existing.forEach(id=>{if(!incoming.has(id))document.querySelector('.srv[data-id="'+id+'"]')?.remove();});
+  [...grid.querySelectorAll('.srv')].forEach(el=>{if(!incoming.has(el.dataset.id))el.remove();});
   sorted.forEach(s=>upsertCard(s));
-  // Reorder DOM to match sort order (appendChild moves existing nodes)
-  sorted.forEach(s=>{
-    const card=grid.querySelector('.srv[data-id="'+s.Id+'"]');
-    if(card)grid.appendChild(card);
-  });
+  grid.querySelectorAll('.srv').forEach(el=>el.classList.toggle('sel',el.dataset.id===selId));
+  if(!sorted.length)grid.innerHTML='<div class="empty">No servers are set up in HighPop yet.</div>';
+  renderList();
+}
+function renderList(){
+  const box=document.getElementById('srvList');
+  if(!box||!lastServerList)return;
+  const q=(document.getElementById('srvFilter').value||'').trim().toLowerCase();
+  const rows=sortServers(lastServerList).filter(s=>!q||s.DisplayName.toLowerCase().includes(q)||(s.GameId||'').toLowerCase().includes(q));
+  box.innerHTML=rows.length?rows.map(s=>{
+    const run=s.Status==='Running';
+    return `<div class="srv-row${s.Id===selId?' sel':''}" onclick="selectServer('${s.Id}')" role="button" tabindex="0">
+  <div class="dot ${sc(s.Status)}"></div>
+  <div class="rn"><b>${esc(s.DisplayName)}</b><span>${esc(s.GameId)} · ${statusLabel(s.Status)}</span></div>
+  <div class="rp">${run?s.CurrentPlayers+'/'+s.MaxPlayers:'—'}</div>
+</div>`;}).join(''):'<div class="side-empty">No servers match.</div>';
+}
+function selectServer(id){
+  selId=id;localStorage.setItem('highpopSel',id);
+  document.querySelectorAll('#srvGrid .srv').forEach(el=>el.classList.toggle('sel',el.dataset.id===id));
+  renderList();
+  setTab(id,tabOf[id]||'overview');
+}
+
+const TABS=[['overview','Overview'],['players','Players'],['console','Console'],['backups','Backups'],['notes','Notes']];
+function setTab(id,t){
+  const prev=tabOf[id];
+  tabOf[id]=t;
+  document.querySelectorAll('.srv[data-id="'+id+'"] .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  TABS.forEach(([k])=>{document.getElementById('pane_'+k+'_'+id)?.classList.toggle('on',k===t);});
+  if(prev==='console'&&t!=='console'){logOpen[id]=false;document.getElementById('log_'+id)?.classList.remove('open');}
+  if(t==='console')openLog(id);
+  if(t==='backups')loadBackups(id);
+  if(t==='players'){fetchDetail(id);ensureItems();}
 }
 
 function upsertCard(s){
   const grid=document.getElementById('srvGrid');
   let card=grid.querySelector('.srv[data-id="'+s.Id+'"]');
   const isNew=!card;
-
   const isRun=s.Status==='Running',isStop=!isRun&&s.Status!=='Starting'&&s.Status!=='Stopping';
   const isBusy=s.Status==='Starting'||s.Status==='Stopping'||s.Status==='Installing'||s.Status==='Updating';
 
   if(isNew){
     card=document.createElement('div');card.className='srv';card.dataset.id=s.Id;
+    const id=s.Id;
     card.innerHTML=`
-<div class="srv-top">
-  <div class="srv-hdr">
-    <div class="dot" id="dot_${s.Id}"></div>
-    <div style="flex:1">
-      <div class="srv-name">${esc(s.DisplayName)}</div>
-      <div class="srv-meta" id="meta_${s.Id}"></div>
-      <div class="srv-uptime" id="up_${s.Id}" style="display:none"></div>
-    </div>
+<div class="d-head">
+  <div class="dot" id="dot_${id}" style="margin-top:0"></div>
+  <div class="d-title"><div class="srv-name">${esc(s.DisplayName)}</div><div class="srv-meta" id="meta_${id}"></div></div>
+  <div class="d-actions">
+    <button class="btn bg" id="btn_start_${id}" onclick="act('${id}','start')">Start</button>
+    <button class="btn br" id="btn_stop_${id}" onclick="act('${id}','stop')">Stop</button>
+    <button class="btn bb" id="btn_restart_${id}" onclick="act('${id}','restart')">Restart</button>
+    <button class="btn bo" onclick="act('${id}','update')">Update</button>
+    <button class="btn bo" onclick="act('${id}','backup')">Back up now</button>
   </div>
-  <div class="srv-stats">
-    <div class="stat"><span id="pl_${s.Id}">${s.CurrentPlayers}/${s.MaxPlayers}</span>Players</div>
+</div>
+<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab${k==='overview'?' on':''}" data-tab="${k}" role="tab" onclick="setTab('${id}','${k}')">${l}</button>`).join('')}</div>
+
+<div class="pane on" id="pane_overview_${id}">
+  <div class="ov-grid">
+    <div class="stat"><span id="ov_status_${id}">—</span>Status</div>
+    <div class="stat"><span id="pl_${id}">${s.CurrentPlayers}/${s.MaxPlayers}</span>Players</div>
     <div class="stat"><span>${s.ServerPort}</span>Port</div>
+    <div class="stat"><span id="up_${id}">—</span>Uptime</div>
   </div>
-  <svg class="spark" id="spark_${s.Id}" viewBox="0 0 100 28" preserveAspectRatio="none"></svg>
-  <div class="players-row" id="plrow_${s.Id}"></div>
+  <div class="stat" style="font-size:11px;color:#9299A4;margin-bottom:4px">CPU, last 5 minutes</div>
+  <svg class="spark" id="spark_${id}" viewBox="0 0 100 28" preserveAspectRatio="none"></svg>
+  <div class="empty" id="spark_none_${id}" style="display:none">Chart appears while the server is running.</div>
 </div>
-<div class="srv-btns">
-  <button class="btn bg" id="btn_start_${s.Id}" onclick="act('${s.Id}','start')">Start</button>
-  <button class="btn br" id="btn_stop_${s.Id}"  onclick="act('${s.Id}','stop')">Stop</button>
-  <button class="btn bb" id="btn_restart_${s.Id}" onclick="act('${s.Id}','restart')">Restart</button>
-  <button class="btn bo" onclick="act('${s.Id}','update')">Update</button>
-  <button class="btn bo" onclick="act('${s.Id}','backup')">Backup</button>
-  <button class="btn bo" onclick="toggleBackups('${s.Id}')">Backups</button>
+
+<div class="pane" id="pane_players_${id}">
+  <div class="ptool-bar">
+    <input class="grow" id="pf_${id}" placeholder="Filter by name or SteamID…" oninput="renderPlayers('${id}')">
+    <button class="btn bo" onclick="fetchDetail('${id}',true)">Refresh</button>
+    <span class="hint" id="plcount_${id}"></span>
+  </div>
+  <div style="overflow-x:auto"><table class="pl"><thead><tr><th>Player</th><th>SteamID</th><th>Ping</th><th>Connected</th><th>Health</th><th></th></tr></thead><tbody id="plbody_${id}"></tbody></table></div>
+  <div class="empty" id="plempty_${id}"></div>
+
+  <details class="pt-box" id="ptbox_${id}" open>
+    <summary>Player tools</summary>
+    <div class="pt-inner">
+      <div class="pt-sec">
+        <h4>Target player</h4>
+        <div class="pt-grid">
+          <div><label>Name or SteamID</label><input id="pt_target_${id}" placeholder="Pick Tools on a player, or type here"></div>
+          <div><label>Reason (kick or ban)</label><input id="pt_reason_${id}" placeholder="Optional"></div>
+          <div><label>Ban length (blank = permanent)</label><input id="pt_dur_${id}" placeholder="30m, 12h, 7d, 1M7d"></div>
+        </div>
+        <div class="pt-row">
+          <button class="btn bo sm" onclick="ptool('${id}','kick')">Kick</button>
+          <button class="btn br sm" onclick="ptool('${id}','ban')">Ban</button>
+          <button class="btn bo sm" onclick="ptool('${id}','unban')">Unban (SteamID)</button>
+          <button class="btn bo sm" onclick="ptool('${id}','mute')">Mute</button>
+          <button class="btn bo sm" onclick="ptool('${id}','unmute')">Unmute</button>
+          <button class="btn bo sm" onclick="ptool('${id}','teaminfo')">Team info</button>
+          <button class="btn bo sm" onclick="ptool('${id}','skipqueue')">Skip queue</button>
+          <button class="btn bo sm" onclick="ptool('${id}','unlockblueprints')">Unlock blueprints</button>
+          <button class="btn br sm" onclick="ptool('${id}','kill')">Kill</button>
+          <button class="btn br sm" onclick="ptool('${id}','clearinventory')">Clear inventory</button>
+        </div>
+        <div class="hint">Commands go to the server over WebRCON and are recorded in the HighPop audit log. Bans need the 17-digit SteamID.</div>
+      </div>
+
+      <div class="pt-sec">
+        <h4>Give items</h4>
+        <div class="pt-grid">
+          <div><label>Category</label><select id="gv_cat_${id}" onchange="fillItems('${id}')"></select></div>
+          <div><label>Search</label><input id="gv_q_${id}" placeholder="Name or short name" oninput="fillItems('${id}')"></div>
+          <div><label>Amount</label><input id="gv_amt_${id}" type="number" min="1" max="1000000" value="1"></div>
+          <div><label>Skin ID (optional)</label><input id="gv_skin_${id}" inputmode="numeric"></div>
+        </div>
+        <select class="itemsel" id="gv_list_${id}" size="7" style="margin-top:8px" onchange="pickItem('${id}')"></select>
+        <div class="pt-row">
+          <button class="btn bb sm" onclick="ptool('${id}','give')">Give to target</button>
+          <button class="btn bo sm" onclick="ptool('${id}','giveall')">Give to everyone online</button>
+          <span class="hint" id="gv_pick_${id}" style="align-self:center">Pick an item above.</span>
+        </div>
+      </div>
+
+      <div class="pt-sec">
+        <h4>Teleport and messages</h4>
+        <div class="pt-grid">
+          <div><label>Teleport target to (name or SteamID)</label><input id="tp_dest_${id}"></div>
+          <div><label>Server message (say)</label><input id="msg_${id}" placeholder="Shown to everyone in chat"></div>
+        </div>
+        <div class="pt-row">
+          <button class="btn bo sm" onclick="ptool('${id}','teleport')">Teleport</button>
+          <button class="btn bo sm" onclick="ptool('${id}','message')">Send message</button>
+        </div>
+      </div>
+    </div>
+  </details>
 </div>
-<div id="bkrow_${s.Id}" style="display:none;padding:6px 16px;border-top:1px solid #242930"></div>
-<button class="players-toggle" id="pltog_${s.Id}" onclick="togglePlayers('${s.Id}')">▼ Players (0)</button>
-<div class="players-panel" id="plpanel_${s.Id}"></div>
-<div class="con-row">
-  <input id="c_${s.Id}" placeholder="Console command…">
-  <button class="btn bo" onclick="sendCmd('${s.Id}')">Send</button>
+
+<div class="pane con-pane" id="pane_console_${id}">
+  <div class="log-box" id="log_${id}"></div>
+  <div class="con-row">
+    <input id="c_${id}" placeholder="Console command…" onkeydown="if(event.key==='Enter')sendCmd('${id}')">
+    <button class="btn bo" onclick="sendCmd('${id}')">Send</button>
+    <button class="btn bo" onclick="downloadLog('${id}')" title="Download the full console log">Download log</button>
+  </div>
 </div>
-<div style="display:flex;align-items:center;border-top:1px solid #242930">
-  <button class="log-toggle" style="padding:4px 16px 8px;flex:1;text-align:left;border-top:none" onclick="toggleLog('${s.Id}')">▼ Console Log</button>
-  <button onclick="downloadLog('${s.Id}')" style="background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px" title="Download full log">⬇ Download</button>
-</div>
-<div class="log-box" id="log_${s.Id}"></div>
-<button class="notes-toggle" onclick="toggleNotes('${s.Id}')">Notes</button>
-<div class="notes-wrap" style="padding-top:0">
-  <div class="notes-area" id="notes_${s.Id}">
-    <textarea id="ntxt_${s.Id}" placeholder="Server notes…" rows="3"></textarea>
-    <button class="notes-save" onclick="saveNotes('${s.Id}')">Save</button>
+
+<div class="pane" id="pane_backups_${id}"><div id="bkrow_${id}"></div></div>
+
+<div class="pane" id="pane_notes_${id}">
+  <div class="notes-area open">
+    <textarea id="ntxt_${id}" placeholder="Server notes…" rows="6"></textarea>
+    <button class="notes-save" onclick="saveNotes('${id}')">Save notes</button>
   </div>
 </div>
 `;
     grid.appendChild(card);
   }
 
-  // Update only dynamic fields — never rebuild the whole card
   const dot=document.getElementById('dot_'+s.Id);
-  if(dot){dot.className='dot '+sc(s.Status);}
+  if(dot)dot.className='dot '+sc(s.Status);
   const meta=document.getElementById('meta_'+s.Id);
   if(meta)meta.textContent=s.GameId+' · '+statusLabel(s.Status);
-  const upEl=document.getElementById('up_'+s.Id);
-  if(upEl)upEl.style.display=isRun?'block':'none';
+  const ovs=document.getElementById('ov_status_'+s.Id);
+  if(ovs)ovs.textContent=statusLabel(s.Status);
   const btnStart=document.getElementById('btn_start_'+s.Id);
   if(btnStart)btnStart.disabled=isRun||isBusy;
   const btnStop=document.getElementById('btn_stop_'+s.Id);
@@ -1188,67 +1467,170 @@ function upsertCard(s){
   const btnRestart=document.getElementById('btn_restart_'+s.Id);
   if(btnRestart)btnRestart.disabled=!isRun;
 
-  // Players toggle — only useful when running
-  const pltogEl=document.getElementById('pltog_'+s.Id);
-  if(pltogEl)pltogEl.style.display=isRun?'block':'none';
-  if(!isRun){const pp=document.getElementById('plpanel_'+s.Id);if(pp)pp.classList.remove('open');}
-  if(isRun){fetchDetail(s.Id);fetchPerf(s.Id);}
-  else{
+  if(isRun){
+    if(s.Id===selId||isNew){fetchDetail(s.Id);fetchPerf(s.Id);}
+  }else{
     const sp=document.getElementById('spark_'+s.Id);if(sp)sp.style.display='none';
-    // Load notes for stopped servers once
+    const none=document.getElementById('spark_none_'+s.Id);if(none)none.style.display='';
+    const upEl=document.getElementById('up_'+s.Id);if(upEl)upEl.textContent='—';
+    playersCache[s.Id]=[];renderPlayers(s.Id);
     if(_serverNotes[s.Id]==null&&s.Notes!=null){
       _serverNotes[s.Id]=s.Notes;
       const ntxt=document.getElementById('ntxt_'+s.Id);
       if(ntxt)ntxt.value=s.Notes;
     }
   }
-  if(isNew&&logOpen[s.Id])openLog(s.Id);
+  if(isNew&&s.Id===selId)setTab(s.Id,'overview');
 }
 
 // ── Server detail (uptime + players) ─────────────────────────────────────
 const _serverNotes={};
-async function fetchDetail(id){
+async function fetchDetail(id,force){
   try{
     const d=await api('servers/'+id);
     const el=document.getElementById('up_'+id);
-    if(el){el.textContent='Uptime: '+d.Uptime;el.style.display='block';}
+    if(el)el.textContent=d.Uptime;
     const plEl=document.getElementById('pl_'+id);
     if(plEl)plEl.textContent=d.Players.length+'/'+d.MaxPlayers;
-    // Old pills row (hidden, kept for compat)
-    const row=document.getElementById('plrow_'+id);
-    if(row)row.innerHTML='';
-    // Player toggle label
-    const pltog=document.getElementById('pltog_'+id);
-    if(pltog)pltog.textContent=(d.Players.length>0?'▼':'▼')+' Players ('+d.Players.length+')';
-    // Player panel (if open)
-    const plpanel=document.getElementById('plpanel_'+id);
-    if(plpanel&&plpanel.classList.contains('open'))renderPlayerPanel(id,d.Players,d.MaxPlayers);
-    // Notes — init once
+    playersCache[id]=d.Players;
+    renderPlayers(id);
     const ntxt=document.getElementById('ntxt_'+id);
     if(ntxt&&_serverNotes[id]==null){_serverNotes[id]=d.Notes||'';ntxt.value=_serverNotes[id];}
+    if(force)toast('Player list refreshed');
   }catch(e){}
 }
 
-function renderPlayerPanel(id,players,maxPlayers){
-  const plpanel=document.getElementById('plpanel_'+id);
-  if(!plpanel)return;
-  if(players.length===0){plpanel.innerHTML='<div style="font-size:12px;color:#9299A4;padding:2px 0">No players online.</div>';return;}
-  plpanel.innerHTML='<div class="player-row" style="font-size:10px;color:#9299A4;font-weight:600"><span class="pn">Name</span><span class="pp">Ping</span><span class="pt">Connected</span></div>'+
-    players.map(p=>`<div class="player-row"><span class="pn">${esc(p.Name)}</span><span class="pp">${p.Ping>0?p.Ping+'ms':'—'}</span><span class="pt">${p.ConnectedText||'—'}</span></div>`).join('');
+function renderPlayers(id){
+  const body=document.getElementById('plbody_'+id);
+  if(!body)return;
+  const all=playersCache[id]||[];
+  const q=(document.getElementById('pf_'+id)?.value||'').trim().toLowerCase();
+  const rows=all.filter(p=>!q||p.Name.toLowerCase().includes(q)||String(p.SteamId).includes(q));
+  const empty=document.getElementById('plempty_'+id);
+  const cnt=document.getElementById('plcount_'+id);
+  if(cnt)cnt.textContent=all.length+' online';
+  if(empty)empty.textContent=all.length===0?'No players online.':(rows.length===0?'No players match the filter.':'');
+  const picked=pickedOf[id]||'';
+  body.innerHTML=rows.map(p=>{
+    const hp=p.Health>=0?Math.round(p.Health):'—';
+    const flags=(p.Violation>0?`<span class="flag bad" title="Anti-hack violation level">AH ${p.Violation.toFixed(1)}</span>`:'')+(p.FamilyShare?'<span class="flag" title="Playing on a shared copy">Family share</span>':'');
+    return `<tr class="${p.SteamId===picked?'picked':''}">
+  <td><span class="nm">${esc(p.Name)}</span>${flags}</td>
+  <td class="id">${esc(String(p.SteamId))}</td>
+  <td>${p.Ping>0?p.Ping+' ms':'—'}</td>
+  <td>${esc(p.ConnectedText||'—')}</td>
+  <td>${hp}</td>
+  <td class="ac">
+    <button class="btn bo sm" onclick="pickPlayer('${id}','${esc(String(p.SteamId))}')">Tools</button>
+    <button class="btn bo sm" onclick="quickKick('${id}','${esc(String(p.SteamId))}')">Kick</button>
+    <button class="btn br sm" onclick="quickBan('${id}','${esc(String(p.SteamId))}')">Ban</button>
+  </td></tr>`;}).join('');
+}
+function findPlayer(id,sid){return(playersCache[id]||[]).find(p=>String(p.SteamId)===sid);}
+function pickPlayer(id,sid){
+  pickedOf[id]=sid;
+  const t=document.getElementById('pt_target_'+id);
+  if(t)t.value=sid;
+  renderPlayers(id);
+  const box=document.getElementById('ptbox_'+id);
+  if(box){box.open=true;box.scrollIntoView({behavior:'smooth',block:'nearest'});}
 }
 
-function togglePlayers(id){
-  const panel=document.getElementById('plpanel_'+id);
-  const tog=document.getElementById('pltog_'+id);
-  if(!panel)return;
-  if(panel.classList.contains('open')){panel.classList.remove('open');return;}
-  panel.classList.add('open');
-  // Refresh immediately
-  api('servers/'+id).then(d=>{
-    const pltog=document.getElementById('pltog_'+id);
-    if(pltog)pltog.textContent='▼ Players ('+d.Players.length+')';
-    renderPlayerPanel(id,d.Players,d.MaxPlayers);
-  }).catch(()=>{});
+// ── Player tools ──────────────────────────────────────────────────────────
+function askModal(title,fields,okLabel,onOk,danger){
+  const bg=document.createElement('div');bg.className='modal-bg';
+  bg.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${fields.map((f,i)=>`<label for="mf${i}">${esc(f.label)}</label><input id="mf${i}" placeholder="${esc(f.ph||'')}" value="${esc(f.value||'')}">`).join('')}
+<div class="mrow"><button class="btn bo" id="mcancel">Cancel</button><button class="btn ${danger?'br':'bb'}" id="mok">${esc(okLabel)}</button></div></div>`;
+  document.body.appendChild(bg);
+  const close=()=>bg.remove();
+  bg.querySelector('#mcancel').onclick=close;
+  bg.addEventListener('mousedown',e=>{if(e.target===bg)close();});
+  bg.querySelector('#mok').onclick=()=>{const vals=fields.map((_,i)=>bg.querySelector('#mf'+i).value.trim());close();onOk(vals);};
+  const first=bg.querySelector('input');if(first)first.focus();
+  bg.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter')bg.querySelector('#mok').click();});
+}
+async function sendPlayer(id,body,okText){
+  try{
+    await api('servers/'+id+'/player','POST',body);
+    toast(okText||'Sent');
+    setTimeout(()=>fetchDetail(id),1500);
+  }catch(e){
+    let msg='Failed ('+e+')';
+    if(e===403)msg='Your account cannot moderate players.';
+    else if(e===409)msg='The server is not running.';
+    else if(e===400)msg='Rejected: check the player, SteamID, amount and item.';
+    toast(msg,true);
+  }
+}
+function quickKick(id,sid){
+  const p=findPlayer(id,sid);if(!p)return;
+  askModal('Kick '+p.Name,[{label:'Reason',ph:'Kicked by admin'}],'Kick',v=>sendPlayer(id,{action:'kick',steamId:sid,name:p.Name,reason:v[0]},'Kicked '+p.Name));
+}
+function quickBan(id,sid){
+  const p=findPlayer(id,sid);if(!p)return;
+  askModal('Ban '+p.Name,[{label:'Reason',ph:'Banned by admin'},{label:'Length (blank = permanent)',ph:'30m, 12h, 7d, 1M7d'}],'Ban',
+    v=>sendPlayer(id,{action:'ban',steamId:sid,name:p.Name,reason:v[0],duration:v[1]},'Banned '+p.Name),true);
+}
+function targetOf(id){
+  const t=(document.getElementById('pt_target_'+id)?.value||'').trim();
+  const sidOk=/^\d{17}$/.test(t);
+  const p=sidOk?findPlayer(id,t):(playersCache[id]||[]).find(x=>x.Name.toLowerCase()===t.toLowerCase());
+  return{raw:t,steamId:sidOk?t:(p?String(p.SteamId):''),name:p?p.Name:(sidOk?'':t)};
+}
+function ptool(id,action){
+  const tg=targetOf(id);
+  const val=k=>(document.getElementById(k+'_'+id)?.value||'').trim();
+  const needsPlayer=!['giveall','message'].includes(action);
+  if(needsPlayer&&!tg.raw){toast('Choose a player first',true);return;}
+  const base={action,steamId:tg.steamId,name:tg.name};
+  const nm=tg.name||tg.raw;
+  switch(action){
+    case 'kick':sendPlayer(id,{...base,reason:val('pt_reason')},'Kicked '+nm);break;
+    case 'ban':
+      if(!confirm('Ban '+nm+(val('pt_dur')?' for '+val('pt_dur'):' permanently')+'?'))return;
+      sendPlayer(id,{...base,reason:val('pt_reason'),duration:val('pt_dur')},'Banned '+nm);break;
+    case 'unban':sendPlayer(id,base,'Unbanned '+nm);break;
+    case 'kill':if(!confirm('Kill '+nm+'? They drop their inventory where they stand.'))return;sendPlayer(id,base,'Killed '+nm);break;
+    case 'clearinventory':if(!confirm('Delete everything in '+nm+"'s inventory? This cannot be undone."))return;sendPlayer(id,base,'Cleared '+nm+"'s inventory");break;
+    case 'give':case 'giveall':{
+      const item=selItem[id];
+      if(!item){toast('Pick an item first',true);return;}
+      const amount=parseInt(val('gv_amt'),10)||1;
+      if(action==='giveall'&&!confirm('Give '+amount+' x '+item.DisplayName+' to everyone online? Rust announces this in chat.'))return;
+      sendPlayer(id,{...base,shortName:item.ShortName,amount,skin:parseInt(val('gv_skin'),10)||0},
+        'Gave '+amount+' x '+item.DisplayName+(action==='giveall'?' to everyone':' to '+nm));break;}
+    case 'teleport':
+      if(!val('tp_dest')){toast('Enter who to teleport to',true);return;}
+      sendPlayer(id,{...base,destination:val('tp_dest')},'Teleported '+nm);break;
+    case 'message':sendPlayer(id,{action:'message',reason:val('msg')},'Message sent');document.getElementById('msg_'+id).value='';break;
+    default:sendPlayer(id,base,nm+': '+action);
+  }
+}
+
+// ── Item catalog for Give ────────────────────────────────────────────────
+let ITEMS=null;const selItem={};
+async function ensureItems(){
+  if(ITEMS)return;
+  try{ITEMS=await api('items');}catch(e){return;}
+  document.querySelectorAll('select[id^="gv_cat_"]').forEach(sel=>{
+    sel.innerHTML=ITEMS.Categories.map(c=>`<option>${esc(c)}</option>`).join('');
+    fillItems(sel.id.slice('gv_cat_'.length));
+  });
+}
+function fillItems(id){
+  if(!ITEMS)return;
+  const cat=document.getElementById('gv_cat_'+id).value;
+  const q=(document.getElementById('gv_q_'+id).value||'').trim().toLowerCase();
+  const list=ITEMS.Items.filter(i=>(cat==='All'||!cat||i.Category===cat)&&(!q||i.DisplayName.toLowerCase().includes(q)||i.ShortName.toLowerCase().includes(q)));
+  document.getElementById('gv_list_'+id).innerHTML=list.map(i=>`<option value="${esc(i.ShortName)}">${esc(i.DisplayName)}  ·  ${esc(i.ShortName)}</option>`).join('');
+}
+function pickItem(id){
+  const sn=document.getElementById('gv_list_'+id).value;
+  const it=ITEMS&&ITEMS.Items.find(i=>i.ShortName===sn);
+  if(!it)return;
+  selItem[id]=it;
+  document.getElementById('gv_amt_'+id).value=it.DefaultAmount||1;
+  document.getElementById('gv_pick_'+id).textContent='Selected: '+it.DisplayName;
 }
 
 // ── Log download ──────────────────────────────────────────────────────────
@@ -1366,23 +1748,21 @@ async function pollLog(id){
 }
 
 // ── Backup list ───────────────────────────────────────────────────────────
-async function toggleBackups(id){
+async function loadBackups(id){
   const row=document.getElementById('bkrow_'+id);
   if(!row)return;
-  if(row.style.display!=='none'){row.style.display='none';return;}
-  row.style.display='';
-  row.innerHTML='<span style="font-size:12px;color:#9299A4">Loading…</span>';
+  row.innerHTML='<div class="empty">Loading…</div>';
   try{
     const list=await api('servers/'+id+'/backups');
-    if(!list||list.length===0){row.innerHTML='<span style="font-size:12px;color:#9299A4">No backups found.</span>';return;}
+    if(!list||list.length===0){row.innerHTML='<div class="empty">No backups found. Use Back up now to create one.</div>';return;}
     row.innerHTML=list.map(b=>`
-<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #24293026">
-  <span style="font-size:11px;color:#B4BAC3;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #24293026">
+  <span style="font-size:12px;color:#B4BAC3;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
   <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.sizeText)}</span>
   <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.createdAt)}</span>
-  <button class="btn bo" style="padding:2px 8px;font-size:11px" onclick="restoreBackup('${id}','${esc(b.fileName)}')">Restore</button>
+  <button class="btn bo sm" onclick="restoreBackup('${id}','${esc(b.fileName)}')">Restore</button>
 </div>`).join('');
-  }catch(e){row.innerHTML='<span style="font-size:12px;color:#E5716B">Error loading backups</span>';}
+  }catch(e){row.innerHTML='<div class="empty" style="color:#E5716B">Error loading backups</div>';}
 }
 async function restoreBackup(id,fileName){
   if(!confirm('Restore backup "'+fileName+'"? This will overwrite current server files.'))return;
