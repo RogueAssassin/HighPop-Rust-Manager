@@ -1084,6 +1084,10 @@ table.pl td.ac{text-align:right;white-space:nowrap}
 .modal input,.modal select{width:100%}
 .modal .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .empty{font-size:12px;color:#9299A4;padding:10px 0}
+.quick-cmds{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#9299A4}
+.con-pane .con-row{align-items:center}
+.con-row select{background:#111316;border:1px solid #2E343D;border-radius:6px;padding:5px 8px;color:#E8EAED;font-size:12px;outline:none}
+.con-pane .hint{margin-top:8px}
 @media(max-width:860px){
 .split{grid-template-columns:1fr}
 .srv-side{position:static}
@@ -1436,11 +1440,21 @@ function upsertCard(s){
 
 <div class="pane con-pane" id="pane_console_${id}">
   <div class="log-box" id="log_${id}"></div>
+  <div class="quick-cmds">
+    <span>Quick:</span>
+    <button class="btn bo sm" onclick="quickCmd('${id}','server.save')" title="Save the world now">Save world</button>
+    <button class="btn bo sm" onclick="quickCmd('${id}','status')" title="Connected players">Status</button>
+    <button class="btn bo sm" onclick="quickCmd('${id}','serverinfo')">Server info</button>
+    <button class="btn bo sm" onclick="quickCmd('${id}','banlistex')" title="List banned players">Ban list</button>
+    <button class="btn bo sm" onclick="quickCmd('${id}','mutelist')">Mute list</button>
+  </div>
   <div class="con-row">
-    <input id="c_${id}" placeholder="Console command…" onkeydown="if(event.key==='Enter')sendCmd('${id}')">
-    <button class="btn bo" onclick="sendCmd('${id}')">Send</button>
+    <select id="cm_${id}" onchange="conMode('${id}')" aria-label="Input mode"><option value="cmd">Command</option><option value="say">Chat</option></select>
+    <input id="c_${id}" placeholder="Console command…" autocomplete="off" onkeydown="conKey(event,'${id}')">
+    <button class="btn bb" onclick="sendCmd('${id}')">Send</button>
     <button class="btn bo" onclick="downloadLog('${id}')" title="Download the full console log">Download log</button>
   </div>
+  <div class="hint" id="chint_${id}">Runs a Rust console command. Replies show in the log above. Use Chat to speak to everyone in game.</div>
 </div>
 
 <div class="pane" id="pane_backups_${id}"><div id="bkrow_${id}"></div></div>
@@ -1781,11 +1795,55 @@ async function act(id,a){
   try{await api('servers/'+id+'/'+a,'POST');toast(a);setTimeout(loadAll,1500);}
   catch(e){toast('Error: '+e,true);}
 }
+const conHist={},conHistPos={};
+function conMode(id){
+  const say=document.getElementById('cm_'+id).value==='say';
+  document.getElementById('c_'+id).placeholder=say?'Message to everyone in game…':'Console command…';
+  document.getElementById('chint_'+id).textContent=say
+    ?'Sends a server message to everyone in game (say). Admin only.'
+    :'Runs a Rust console command. Replies show in the log above. Use Chat to speak to everyone in game.';
+}
+function conKey(e,id){
+  if(e.key==='Enter'){sendCmd(id);return;}
+  const h=conHist[id]||[];
+  if(e.key==='ArrowUp'&&h.length){const p=Math.max(0,(conHistPos[id]??h.length)-1);conHistPos[id]=p;e.target.value=h[p];e.preventDefault();}
+  if(e.key==='ArrowDown'&&h.length){const p=(conHistPos[id]??h.length)+1;if(p>=h.length){conHistPos[id]=h.length;e.target.value='';}else{conHistPos[id]=p;e.target.value=h[p];}e.preventDefault();}
+}
+function pollSoon(id){
+  clearTimeout(logTimer[id]);logTimer[id]=null;
+  setTimeout(()=>{if(!logTimer[id])pollLog(id);},700);
+}
+async function runCommand(id,command,label){
+  try{
+    await api('servers/'+id+'/cmd','POST',{command});
+    toast(label||'Sent');
+    pollSoon(id);
+    return true;
+  }catch(e){
+    toast(e===403?'Your account cannot send commands.':'Could not send ('+e+')',true);
+    return false;
+  }
+}
+function quickCmd(id,command){runCommand(id,command,'Sent: '+command);}
 async function sendCmd(id){
   const el=document.getElementById('c_'+id);
-  if(!el||!el.value.trim())return;
-  try{await api('servers/'+id+'/cmd','POST',{command:el.value});el.value='';toast('Sent');}
-  catch(e){toast('Error',true);}
+  if(!el)return;
+  let text=el.value.trim();
+  if(!text)return;
+  const say=document.getElementById('cm_'+id)?.value==='say';
+  let command=text;
+  if(say){
+    // Same clean-up the desktop app applies: no quotes, semicolons or control characters in a say line.
+    const clean=text.replace(/[\u0000-\u001f"]/g,'').replace(/;/g,',').slice(0,256).trim();
+    if(!clean){toast('Type a message first',true);return;}
+    command='say "'+clean+'"';
+  }
+  if(await runCommand(id,command,say?'Message sent':'Sent')){
+    (conHist[id]=conHist[id]||[]).push(text);
+    if(conHist[id].length>50)conHist[id].shift();
+    conHistPos[id]=conHist[id].length;
+    el.value='';
+  }
 }
 
 // ── Toast ─────────────────────────────────────────────────────────────────

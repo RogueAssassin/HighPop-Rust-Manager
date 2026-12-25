@@ -178,6 +178,8 @@ mute, kill, clear an inventory, unlock blueprints, skip the queue, teleport, giv
 (to one player or everyone online) and send a server message. Viewer accounts can look but not change anything.
 Every player action is recorded in the audit log with the account that made it.
 
+The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.
+
 - A new install only answers on this computer. Tick **Allow other computers on the network to connect** (or run `highpop-server setup --allow-remote`) to reach it from elsewhere; slave mode always allows it.
 - The API is plain HTTP. HighPop adds a Windows Firewall rule for its port that admits only the local
   subnet, and removes the rule when the API stops or the port changes. To use it across the internet,
