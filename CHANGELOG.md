@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- RogueRust: **Older versions** in Configure → Mods lists the published releases and installs a chosen one, with a downgrade warning. Each download is checked against the SHA-256 GitHub publishes, with the same staged install and rollback as a channel install.
+- Ferrite (Rust's .NET 11 server): a Unity/Ferrite switch in Configure → Mods, Carbon Ferrite installs (Windows and Linux, SHA-256 verified) and Oxide Ferrite pre-release installs (MD5, the only checksum Oxide publishes). Frameworks are detected per engine, the Rust branch list includes the new-engine branches, and plugins on a Ferrite server raise a warning.
+
 ## 1.5.13
 
 - Dashboard Console tab: a Command or Chat switch (Chat sends a server message with say and confirms it reached the game), quick buttons for Save world, Status, Server info, Ban list and Mute list, and Up/Down arrows to reuse earlier commands. Command replies show in the log.

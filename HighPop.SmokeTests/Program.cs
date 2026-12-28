@@ -384,6 +384,29 @@ if (Environment.GetEnvironmentVariable("HIGHPOP_NETWORK_TESTS") == "1")
         Check(File.Exists(Path.Combine(oxideDir, "RustDedicated_Data", "Managed", "Oxide.Rust.dll"))
               && File.Exists(Path.Combine(carbonDir, "carbon", "managed", "Carbon.dll")),
             "network: latest Oxide and Carbon releases install after SHA-256 verification");
+        foreach (var framework in new[] { "oxide", "carbon" })
+        {
+            var ferrite = Path.Combine(netRoot, "ferrite-" + framework);
+            Directory.CreateDirectory(Path.Combine(ferrite, "bin"));
+            File.WriteAllText(Path.Combine(ferrite, HostPlatform.RustExecutableName), string.Empty);
+            File.WriteAllText(Path.Combine(ferrite, "bin", "Assembly-CSharp.dll"), string.Empty);
+            if (framework == "oxide") await mods.InstallOxideAsync(rust, ferrite, log);
+            else await mods.InstallCarbonAsync(ferrite, log);
+            Check(framework == "oxide"
+                    ? ModManagerService.GetInstalledOxideVersion(ferrite) != null
+                    : ModManagerService.IsCarbonInstalled(ferrite),
+                $"network: latest Ferrite {framework} build installs and is detected");
+            Console.WriteLine($"  {ModManagerService.GetDetectedFramework(ferrite)}");
+        }
+        Console.WriteLine("  " + await mods.DescribeLatestFerriteBuildsAsync(Path.Combine(netRoot, "ferrite-oxide")));
+
+        var published = await mods.ListRogueRustReleasesAsync();
+        Check(published.Count > 1, "network: published RogueRust releases are listed with their digests");
+        await mods.InstallRogueRustReleaseAsync(oxideDir, published[1], log);
+        Check(ModManagerService.GetInstalledRogueRustVersion(oxideDir) is { } pinned
+              && !ModManagerService.IsRogueRustDowngrade(published[1].Version, pinned),
+            "network: an older RogueRust release installs after verification");
+        Console.WriteLine($"  RogueRust {published[1].Version} -> {ModManagerService.GetInstalledRogueRustVersion(oxideDir)}");
         await Task.Delay(200);
         lock (messages) foreach (var m in messages.Where(m => m.Contains("verified", StringComparison.OrdinalIgnoreCase)))
             Console.WriteLine("  " + m);
@@ -421,6 +444,79 @@ using (var oxideArchiveBytes = new MemoryStream())
     }
     ModManagerService.ValidateOxideArchive(oxideArchiveBytes.ToArray());
     Check(true, "Oxide updater validates required framework assemblies before extraction");
+}
+
+// RogueRust version picker: only releases with a trusted URL and a GitHub SHA-256 digest are offered.
+{
+    string Rel(string tag, string url, string digest, string date, bool draft = false) =>
+        $$"""{"tag_name":"{{tag}}","draft":{{(draft ? "true" : "false")}},"prerelease":false,"published_at":"{{date}}","assets":[{"name":"Oxide.Ext.RogueRust.dll","browser_download_url":"{{url}}","digest":"{{digest}}"}]}""";
+    const string rrBase = "https://github.com/RogueAssassin/Oxide.Ext.RogueRust/releases/download/";
+    var good = "sha256:" + new string('a', 64);
+    var releases = ModManagerService.ParseRogueRustReleases("[" + string.Join(",",
+        Rel("v4.4.90", rrBase + "v4.4.90/Oxide.Ext.RogueRust.dll", good, "2026-12-26T03:25:16Z"),
+        Rel("v4.4.95", rrBase + "v4.4.95/Oxide.Ext.RogueRust.dll", good, "2026-12-27T02:58:29Z"),
+        Rel("v4.4.80", rrBase + "v4.4.80/Oxide.Ext.RogueRust.dll", "", "2026-12-01T00:00:00Z"),
+        Rel("v4.4.81", "https://evil.example/Oxide.Ext.RogueRust.dll", good, "2026-12-02T00:00:00Z"),
+        Rel("v4.4.99", rrBase + "v4.4.99/Oxide.Ext.RogueRust.dll", good, "2026-12-28T00:00:00Z", draft: true)) + "]");
+    Check(releases.Select(r => r.Version).SequenceEqual(["4.4.95", "4.4.90"]),
+        "RogueRust releases are newest first and unverifiable, untrusted or draft ones are not offered");
+    Check(ModManagerService.IsRogueRustDowngrade("4.4.90", "4.4.95+abc123")
+          && !ModManagerService.IsRogueRustDowngrade("4.4.95", "4.4.95.0")
+          && !ModManagerService.IsRogueRustDowngrade("4.4.90", null),
+        "installing an older RogueRust version is recognised as a downgrade");
+}
+
+// Ferrite: detected from the game files, installed layouts told apart from Unity ones.
+{
+    var root = Path.Combine(Path.GetTempPath(), "highpop-ferrite-" + Guid.NewGuid().ToString("N"));
+    void Touch(string relative, string text = "")
+    {
+        var path = Path.Combine(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+    try
+    {
+        Touch("RustDedicated_Data/Managed/Oxide.Rust.dll");
+        Check(ModManagerService.DetectEngine(root) == RustEngine.Unity, "a server without Ferrite files is Unity");
+        Touch("bin/Assembly-CSharp.dll");
+        Check(ModManagerService.DetectEngine(root) == RustEngine.Ferrite
+              && ModManagerService.GetInstalledOxideVersion(root) == null,
+            "Unity Oxide left on a Ferrite server does not count as installed");
+        Touch("carbon/managed/Carbon.dll");
+        Check(!ModManagerService.IsCarbonInstalled(root), "Unity Carbon does not count on Ferrite");
+        Touch("preload/Carbon.Ferrite.dll");
+        Check(ModManagerService.IsCarbonInstalled(root)
+              && ModManagerService.GetDetectedFramework(root).EndsWith("Ferrite", StringComparison.Ordinal)
+              && ModManagerService.GetRogueRustInstallTargets(root) is [{ Framework: "Carbon" }],
+            "Carbon Ferrite is detected from its preloader");
+        Check(ModManagerService.FerritePluginWarning(root).Length == 0, "no plugin warning on an empty Ferrite server");
+        Touch("carbon/plugins/Old.cs");
+        Check(ModManagerService.FerritePluginWarning(root).Length > 0, "plugins on a Ferrite server raise a warning");
+        Touch("steamapps/appmanifest_258550.acf", "\"UserConfig\" { \"BetaKey\" \"new-engine-staging\" }");
+        Check(ModManagerService.ReadInstalledBranch(root) == "new-engine-staging"
+              && ModManagerService.CarbonFerriteTag("new-engine-staging") == "staging_ferrite_build"
+              && ModManagerService.CarbonFerriteTag("new-engine") == "release_ferrite_build"
+              && ModManagerService.OxideFerriteUrl("new-engine-staging").StartsWith(
+                  "https://downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite-staging/", StringComparison.Ordinal)
+              && ModManagerService.OxideFerriteUrl("new-engine").Contains("/ferrite/", StringComparison.Ordinal),
+            "Ferrite builds follow the installed Rust branch");
+        Touch("UnityPlayer.dll");
+        Check(ModManagerService.DetectEngine(root) == RustEngine.Unity, "Unity player files win over leftover Ferrite files");
+    }
+    finally { try { Directory.Delete(root, recursive: true); } catch { } }
+
+    var payload = System.Text.Encoding.UTF8.GetBytes("oxide ferrite");
+    var md5 = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(payload));
+    ModManagerService.VerifyOxideFerrite(payload, md5);
+    bool Refused(Action action) { try { action(); return false; } catch (InvalidDataException) { return true; } }
+    Check(Refused(() => ModManagerService.VerifyOxideFerrite(payload, new string('0', 32)))
+          && Refused(() => ModManagerService.VerifyOxideFerrite(payload, "")),
+        "an Oxide Ferrite build without a matching checksum is refused");
+    using var empty = new MemoryStream();
+    using (var zip = new ZipArchive(empty, ZipArchiveMode.Create, leaveOpen: true)) zip.CreateEntry("preload/Carbon.Ferrite.dll");
+    Check(Refused(() => ModManagerService.ValidateOxideFerriteArchive(empty.ToArray())),
+        "an incomplete Ferrite archive is refused");
 }
 
 var firstPortSet = new ServerPortSet(28015, 28017, 28016, 28083);

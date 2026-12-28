@@ -117,7 +117,7 @@ Turn on the Web API in **Settings** and open its address from any browser, inclu
 | **Console** | Live filtered console that stays on the newest line (including after RDP reconnects), Command / Chat switch, delivery-confirmed `say`, export and quick commands |
 | **Players** | Live server strip (players, queue, FPS, entities), health, IP, family share and anti-hack flags, give menu, teleport, mute, kill, blueprints, loadouts, bans and notes |
 | **Configuration** | `server.cfg` editor that keeps your comments, world size, tags, Steam branch, custom maps, CPU affinity, priority and RAM limits |
-| **Mods** | Oxide/uMod and Carbon install and detection, live plugin reload, RogueRust Stable/Testing channels, and a plugin catalog that lists updates first with Update all |
+| **Mods** | Oxide/uMod and Carbon install and detection, live plugin reload, RogueRust Stable/Testing channels and older versions, Unity and Ferrite (.NET 11) builds, and a plugin catalog that lists updates first with Update all |
 | **Backups and wipes** | Full and incremental ZIP backups, retention, pre-wipe safety backups, safe restore, map wipe and full wipe |
 | **Automation** | Scheduled restarts, updates, backups, wipes, broadcasts and commands, with in-game countdowns |
 | **Monitoring** | CPU, RAM, network and player charts, health checks with recovery restarts, log watchers, crash warnings and support bundles with secrets removed |
@@ -145,13 +145,14 @@ Turn on the Web API in **Settings** and open its address from any browser, inclu
 | Rust Dedicated Server | Steam `public` and `staging` branches through SteamCMD |
 | Carbon | Latest Carbon production build from its GitHub releases, checked against the SHA-256 GitHub publishes |
 | Oxide/uMod | Latest public Oxide.Rust build from its GitHub releases (the same file uMod serves), checked against the SHA-256 GitHub publishes |
-| RogueRust | Stable or Testing channel, chosen per server |
+| RogueRust | Stable or Testing channel, chosen per server, or a chosen older release |
+| Ferrite | Carbon Ferrite releases (SHA-256) and Oxide Ferrite pre-releases from downloads.oxidemod.com (MD5) |
 
 HighPop follows each release channel instead of pinning a build number, so it keeps working as Rust, Carbon and Oxide update.
 
 ## Privacy
 
-HighPop runs on your machine and needs no account. It goes online only for the features you use: Steam (SteamCMD), GitHub (HighPop, Oxide, Carbon and RogueRust downloads), Discord, Cloudflare DNS and ipify (join-domain check), and the Rogue Gaming hosts `api.roguegaming.com.au` (command reference) and `plugins.roguegaming.com.au` (plugin catalog). Passwords and tokens are encrypted (Windows DPAPI on Windows, AES-256-GCM with an owner-only key file on Linux); keep the data folder private all the same.
+HighPop runs on your machine and needs no account. It goes online only for the features you use: Steam (SteamCMD), GitHub (HighPop, Oxide, Carbon and RogueRust downloads), downloads.oxidemod.com (Oxide Ferrite builds), Discord, Cloudflare DNS and ipify (join-domain check), and the Rogue Gaming hosts `api.roguegaming.com.au` (command reference) and `plugins.roguegaming.com.au` (plugin catalog). Passwords and tokens are encrypted (Windows DPAPI on Windows, AES-256-GCM with an owner-only key file on Linux); keep the data folder private all the same.
 
 ---
 
