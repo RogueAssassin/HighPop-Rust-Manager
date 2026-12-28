@@ -100,12 +100,35 @@ it cannot tell whether a release the project itself published is safe, so keep b
 GitHub allows 60 release lookups per hour from one network address, so very frequent installs can
 briefly hit that limit.
 
+## Ferrite builds
+
+Ferrite is Rust's .NET 11 server. To move a server to it, set the Rust branch to `new-engine`,
+`new-engine-release` or `new-engine-staging`, update the server, then choose **Ferrite builds** under
+**Server engine** in **Configure → Mods** and install a framework. HighPop tells the engine from the game
+files, so the install buttons stay off until the update has finished. The server still starts with
+`RustDedicated`; both frameworks load from its `preload/` folder.
+
+| Framework | Source | Check | Branch used |
+|---|---|---|---|
+| Carbon | `staging_ferrite_build` or `release_ferrite_build` on [Carbon's releases](https://github.com/CarbonCommunity/Carbon/releases) | SHA-256 from GitHub | staging, otherwise release |
+| Oxide | `downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite`, `ferrite-release` or `ferrite-staging` | MD5 published beside the file | `new-engine`, `new-engine-release`, `new-engine-staging` |
+
+Oxide's Ferrite builds are pre-releases, and their MD5 only catches a damaged download: trust rests on
+HTTPS to Oxide's own host. Plugins written for Unity may not load on Ferrite, so test each one.
+RogueRust can be installed on Ferrite with Carbon only, and HighPop cannot promise it loads there.
+Oxide's Ferrite archive replaces some of Rust's own files; validating the server with Steam restores them.
+
 ## RogueRust release channels
 
 Each server has its own RogueRust channel in **Server → Configure → Mods**:
 
 - **Stable** is the default and is recommended for production servers.
 - **Testing** follows the current RogueRust development build and is intended for development servers. If the Testing build is older than Stable, HighPop installs Stable instead of downgrading you.
+
+**Older versions** lists the published releases. Pick one and **Install / Update RogueRust** installs that
+release; **Use channel** goes back to following the channel. A release is only listed when GitHub
+publishes a SHA-256 for its DLL. Choosing an older version shows a downgrade warning, and the replaced
+DLL is kept as a rollback copy.
 
 HighPop reads the selected public channel manifest, validates that it identifies the expected channel, accepts downloads only from the RogueRust public release repository, verifies the DLL's SHA-256, and installs it transactionally. Oxide/uMod uses `RustDedicated_Data/Managed`; Carbon uses `carbon/extensions`. Existing DLLs receive bounded rollback copies.
 

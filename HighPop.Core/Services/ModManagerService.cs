@@ -35,7 +35,7 @@ public sealed record ModFrameworkPaths(
     string ExtensionDirectory);
 
 /// <summary>Installs and manages the two supported Rust server frameworks: Oxide/uMod and Carbon.</summary>
-public sealed class ModManagerService
+public sealed partial class ModManagerService
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
     // Both frameworks are installed from their GitHub releases, where GitHub publishes a SHA-256
@@ -61,6 +61,11 @@ public sealed class ModManagerService
         if (!plugin.GameId.Equals("rust", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("HighPop only installs Oxide for Rust.");
         EnsureRustInstalled(installPath);
+        if (DetectEngine(installPath) == RustEngine.Ferrite)
+        {
+            await InstallOxideFerriteAsync(installPath, progress);
+            return;
+        }
 
         Report(progress, 0, "Resolving the latest public Oxide/uMod build for Rust...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
@@ -136,9 +141,9 @@ public sealed class ModManagerService
     }
 
     private static async Task<(VerifiedReleaseAsset Asset, byte[] Bytes)> DownloadVerifiedReleaseAssetAsync(
-        string repo, string assetName, IProgress<(int pct, string msg)>? progress, int progressPct)
+        string repo, string assetName, IProgress<(int pct, string msg)>? progress, int progressPct, string? tag = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/latest");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/{(tag is null ? "latest" : "tags/" + tag)}");
         request.Headers.UserAgent.ParseAdd($"HighPop-Rust-Manager/{AppInfo.Version}");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await Http.SendAsync(request);
@@ -185,6 +190,12 @@ public sealed class ModManagerService
         string installPath,
         IProgress<(int pct, string msg)>? progress = null)
     {
+        if (DetectEngine(installPath) == RustEngine.Ferrite)
+        {
+            EnsureRustInstalled(installPath);
+            await InstallCarbonFerriteAsync(installPath, progress);
+            return;
+        }
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException(
                 "Installing Carbon from HighPop is not supported on Linux yet. Download Carbon.Linux.Release.tar.gz from " +
@@ -227,7 +238,7 @@ public sealed class ModManagerService
         EnsureRustInstalled(installPath);
         var targets = GetRogueRustInstallTargets(installPath);
         if (targets.Count == 0)
-            throw new InvalidOperationException("Install Oxide/uMod or Carbon before installing the RogueRust extension.");
+            throw new InvalidOperationException(RogueRustNoTargetMessage(installPath));
 
         channel = NormalizeRogueRustChannel(channel);
         var (manifest, manifestChannel, effectiveChannel) = await ReadRogueRustManifestAsync(channel, progress);
@@ -442,7 +453,8 @@ public sealed class ModManagerService
     public static List<RogueRustInstallTarget> GetRogueRustInstallTargets(string installPath)
     {
         var targets = new List<RogueRustInstallTarget>();
-        if (GetInstalledOxideVersion(installPath) != null)
+        // Where Oxide's Ferrite build loads extensions is not published, so only Carbon is targeted there.
+        if (GetInstalledOxideVersion(installPath) != null && DetectEngine(installPath) == RustEngine.Unity)
             targets.Add(new("Oxide/uMod", Path.Combine(installPath, "RustDedicated_Data", "Managed")));
         if (IsCarbonInstalled(installPath))
             targets.Add(new("Carbon", Path.Combine(installPath, "carbon", "extensions")));
@@ -455,9 +467,18 @@ public sealed class ModManagerService
         // The Rust extension version tracks current Rust compatibility and is the version
         // published on the uMod Rust download page (for example 2.0.7723).
         var dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Rust.dll");
-        if (!File.Exists(dll))
-            dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Core.dll");
-        if (!File.Exists(dll)) dll = Path.Combine(installPath, "oxide", "Oxide.Core.dll");
+        if (DetectEngine(installPath) == RustEngine.Ferrite)
+        {
+            // Unity leftovers are not loaded by a Ferrite server, so only its own layout counts.
+            dll = Path.Combine(installPath, "oxide", ".oxide", "Oxide.Rust.dll");
+            if (!File.Exists(Path.Combine(installPath, "preload", "Oxide.Rust.Bootstrap.dll"))) return null;
+        }
+        else
+        {
+            if (!File.Exists(dll))
+                dll = Path.Combine(installPath, "RustDedicated_Data", "Managed", "Oxide.Core.dll");
+            if (!File.Exists(dll)) dll = Path.Combine(installPath, "oxide", "Oxide.Core.dll");
+        }
         if (!File.Exists(dll)) return null;
         try
         {
@@ -468,6 +489,11 @@ public sealed class ModManagerService
     }
 
     public static bool IsCarbonInstalled(string installPath) =>
+        DetectEngine(installPath) == RustEngine.Ferrite
+            ? File.Exists(Path.Combine(installPath, "preload", "Carbon.Ferrite.dll"))
+            : IsUnityCarbonInstalled(installPath);
+
+    private static bool IsUnityCarbonInstalled(string installPath) =>
         File.Exists(Path.Combine(installPath, "carbon", "managed", "Carbon.Common.dll"))
         || File.Exists(Path.Combine(installPath, "carbon", "managed", "Carbon.dll"))
         || File.Exists(Path.Combine(installPath, "Carbon.Common", "Carbon.Common.dll"))
@@ -477,6 +503,7 @@ public sealed class ModManagerService
     {
         var oxide = GetInstalledOxideVersion(installPath);
         var carbon = IsCarbonInstalled(installPath);
+        var engine = DetectEngine(installPath) == RustEngine.Ferrite ? " · Ferrite" : string.Empty;
         return (oxide != null, carbon) switch
         {
             (true, true)  => "Conflict: Oxide and Carbon both detected",
@@ -485,7 +512,7 @@ public sealed class ModManagerService
                 ? $"Carbon {version}"
                 : "Carbon",
             _ => "Vanilla (no mod framework detected)",
-        };
+        } + engine;
     }
 
     public static List<InstalledModPlugin> GetInstalledPlugins(string installPath)
@@ -511,7 +538,9 @@ public sealed class ModManagerService
                 Path.Combine(installPath, "oxide"),
                 Path.Combine(installPath, "oxide", "plugins"),
                 Path.Combine(installPath, "oxide", "config"),
-                Path.Combine(installPath, "RustDedicated_Data", "Managed"))
+                DetectEngine(installPath) == RustEngine.Ferrite
+                    ? Path.Combine(installPath, "oxide", "extensions")
+                    : Path.Combine(installPath, "RustDedicated_Data", "Managed"))
             : new ModFrameworkPaths(
                 "Carbon",
                 Path.Combine(installPath, "carbon"),

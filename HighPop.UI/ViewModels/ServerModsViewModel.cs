@@ -46,8 +46,111 @@ public partial class ServerModsViewModel : BaseViewModel
 
     public IReadOnlyList<string> RogueRustChannelOptions { get; } = ["Stable", "Testing"];
 
-    public bool CanInstallOxide => IsStopped && !ModBusy && !IsCarbonInstalled;
-    public bool CanInstallCarbon => IsStopped && !ModBusy && !IsOxideInstalled;
+    public bool CanInstallOxide => IsStopped && !ModBusy && !IsCarbonInstalled && EngineMatches;
+    public bool CanInstallCarbon => IsStopped && !ModBusy && !IsOxideInstalled && EngineMatches;
+
+    // ── Server engine (Unity or Ferrite) ─────────────────────────────────────
+
+    public IReadOnlyList<string> EngineOptions { get; } = ["Unity builds", "Ferrite builds (.NET 11)"];
+
+    private RustEngine? _chosenEngine;
+    private RustEngine InstalledEngine => ModManagerService.DetectEngine(Server.InstallPath);
+    private RustEngine ShownEngine => _chosenEngine ?? InstalledEngine;
+    private bool EngineMatches => ShownEngine == InstalledEngine;
+
+    public int EngineIndex
+    {
+        get => (int)ShownEngine;
+        set
+        {
+            if (value < 0 || value == (int)ShownEngine) return;
+            _chosenEngine = (RustEngine)value;
+            RaiseEngineChanged();
+        }
+    }
+
+    public bool ShowFerrite => ShownEngine == RustEngine.Ferrite;
+
+    public string EngineNote => (ShownEngine, InstalledEngine) switch
+    {
+        (RustEngine.Ferrite, RustEngine.Unity) =>
+            "This server's files are the Unity build. To use Ferrite, choose a new-engine Rust branch, update the server, then install here.",
+        (RustEngine.Unity, RustEngine.Ferrite) =>
+            "This server's files are the Ferrite build. Unity frameworks do not run on it.",
+        (RustEngine.Ferrite, _) =>
+            "Ferrite is new: Oxide's builds are pre-releases, and plugins written for Unity may not load." +
+            ModManagerService.FerritePluginWarning(Server.InstallPath),
+        _ => "Frameworks for Rust's regular (Unity) server.",
+    };
+
+    public string OxideNote => ShowFerrite
+        ? "Installs Oxide's latest Ferrite pre-release from downloads.oxidemod.com, matched to the server's new-engine branch. Oxide publishes only an MD5 checksum for these builds. Do not combine with Carbon."
+        : "Downloads and installs the latest Oxide framework into the server folder. Stop Rust first and do not combine Oxide with Carbon. Plugins go in oxide/plugins/.";
+
+    public string CarbonNote => ShowFerrite
+        ? "Installs the latest official Carbon Ferrite release for the server's new-engine branch, SHA-256 verified. Stop Rust first and do not combine Carbon with Oxide."
+        : "Installs the latest stable official Carbon release. Stop Rust first and do not combine Carbon with Oxide. Plugins and configuration are preserved on update. Unity Carbon is not available on Linux yet.";
+
+    [ObservableProperty] private string _ferriteLatestText = string.Empty;
+
+    [RelayCommand]
+    private async Task CheckFerriteBuildsAsync()
+    {
+        FerriteLatestText = "Checking the Ferrite release feeds…";
+        FerriteLatestText = await _mods.DescribeLatestFerriteBuildsAsync(Server.InstallPath);
+    }
+
+    private void RaiseEngineChanged()
+    {
+        OnPropertyChanged(nameof(EngineIndex));
+        OnPropertyChanged(nameof(ShowFerrite));
+        OnPropertyChanged(nameof(EngineNote));
+        OnPropertyChanged(nameof(OxideNote));
+        OnPropertyChanged(nameof(CarbonNote));
+        RaiseCanInstallChanged();
+    }
+
+    // ── RogueRust version picker ─────────────────────────────────────────────
+
+    /// <summary>Releases offered for a pinned install; empty until the user asks for them.</summary>
+    [ObservableProperty] private IReadOnlyList<RogueRustRelease> _rogueRustReleases = [];
+    [ObservableProperty] private RogueRustRelease? _selectedRogueRustRelease;
+
+    public bool HasRogueRustReleases => RogueRustReleases.Count > 0;
+
+    public string RogueRustVersionWarning
+    {
+        get
+        {
+            if (SelectedRogueRustRelease is not { } release) return string.Empty;
+            var installed = ModManagerService.GetInstalledRogueRustVersion(Server.InstallPath);
+            return ModManagerService.IsRogueRustDowngrade(release.Version, installed)
+                ? $"Downgrade: {release.Version} is older than the installed {installed}. Newer plugins may need the newer " +
+                  "extension, settings or data written by it may not load, and fixed bugs return. The current DLL is kept as a rollback copy."
+                : string.Empty;
+        }
+    }
+
+    partial void OnRogueRustReleasesChanged(IReadOnlyList<RogueRustRelease> value) =>
+        OnPropertyChanged(nameof(HasRogueRustReleases));
+
+    partial void OnSelectedRogueRustReleaseChanged(RogueRustRelease? value) =>
+        OnPropertyChanged(nameof(RogueRustVersionWarning));
+
+    [RelayCommand]
+    private async Task LoadRogueRustReleasesAsync()
+    {
+        try
+        {
+            ModStatusText = "Reading the published RogueRust releases…";
+            RogueRustReleases = await _mods.ListRogueRustReleasesAsync();
+            ModStatusText = RogueRustReleases.Count == 0 ? "No verifiable RogueRust releases were found." : string.Empty;
+        }
+        catch (Exception ex) { ModStatusText = ex.Message; }
+    }
+
+    [RelayCommand]
+    private void ClearRogueRustRelease() => SelectedRogueRustRelease = null;
 
     partial void OnModBusyChanged(bool value)
     {
@@ -151,7 +254,9 @@ public partial class ServerModsViewModel : BaseViewModel
         }
         if (ModManagerService.GetRogueRustInstallTargets(Server.InstallPath).Count == 0)
         {
-            ModStatusText = "RogueRust requires Oxide/uMod or Carbon. Install a mod framework first.";
+            ModStatusText = ShowFerrite
+                ? "On Ferrite, RogueRust can only be installed with Carbon."
+                : "RogueRust requires Oxide/uMod or Carbon. Install a mod framework first.";
             return;
         }
 
@@ -160,12 +265,16 @@ public partial class ServerModsViewModel : BaseViewModel
         {
             var progress = new Progress<(int pct, string msg)>(x =>
                 UiDispatcher.Post(() => ModStatusText = $"[{x.pct}%] {x.msg}"));
-            var version = await _mods.InstallRogueRustAsync(Server.InstallPath, RogueRustChannel, progress);
+            var pinned = SelectedRogueRustRelease;
+            var source = pinned == null ? RogueRustChannel : "chosen release";
+            var version = pinned == null
+                ? await _mods.InstallRogueRustAsync(Server.InstallPath, RogueRustChannel, progress)
+                : await _mods.InstallRogueRustReleaseAsync(Server.InstallPath, pinned, progress);
             var frameworks = string.Join(" + ", ModManagerService.GetRogueRustInstallTargets(Server.InstallPath)
                 .Select(target => target.Framework));
-            RogueRustStatus = $"Installed {version} · {RogueRustChannel} · {frameworks}";
-            AppendLog($"[Mods] RogueRust {version} ({RogueRustChannel}) installed for {frameworks} and SHA-256 verified.", ConsoleMessageType.System);
-            AddActionLog($"RogueRust {version} ({RogueRustChannel}) installed or updated");
+            RogueRustStatus = $"Installed {version} · {source} · {frameworks}";
+            AppendLog($"[Mods] RogueRust {version} ({source}) installed for {frameworks} and SHA-256 verified.", ConsoleMessageType.System);
+            AddActionLog($"RogueRust {version} ({source}) installed or updated");
             RefreshInstalledPlugins();
         }
         catch (Exception ex)
@@ -425,7 +534,8 @@ public partial class ServerModsViewModel : BaseViewModel
             CatalogPlugins = RogueRustPluginCatalogService.WithInstalledVersions(_catalogSource, Server.InstallPath);
         else
             RebuildPluginLists(); // catalog not loaded yet: still list what is installed
-        RaiseCanInstallChanged();
+        OnPropertyChanged(nameof(RogueRustVersionWarning));
+        RaiseEngineChanged();
     }
 
     internal void RaiseCanInstallChanged()
