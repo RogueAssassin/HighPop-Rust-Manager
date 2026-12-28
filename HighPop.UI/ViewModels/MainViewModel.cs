@@ -205,7 +205,7 @@ public partial class MainViewModel : BaseViewModel
         _upnp            = upnp;
         _wakeOnDemand    = wakeOnDemand;
         Settings         = settings;
-        Dashboard        = new DashboardViewModel(metrics, network, Servers);
+        Dashboard        = new DashboardViewModel(metrics, network, Servers, perfMonitor);
 
         manager.PortsReassigned += srv => Save();
 
@@ -356,6 +356,28 @@ public partial class MainViewModel : BaseViewModel
         _webApi.BackupServer  = id => DispatchCommand(() => { var vm = FindServer(id); return vm != null ? vm.Backups.CreateBackupCommand.ExecuteAsync(null)  : Task.CompletedTask; });
         _webApi.SendCmd       = async (id, cmd) => await manager.SendCommandAsync(id, cmd);
         _webApi.GetMetrics    = () => metrics.Current;
+        _webApi.Perf          = perfMonitor;
+        _webApi.Query         = (id, cmd) => manager.QueryAsync(id, cmd);
+        _webApi.SaveVariable  = async (id, name, value) =>
+        {
+            var (srv, all) = await UiDispatcher.RunAsync(() =>
+            {
+                var found = FindServer(id)?.Server;
+                if (found == null) return ((GameServer?)null, (List<GameServer>?)null);
+                RustServerReport.StoreVariable(found, name, value);
+                return (found, Servers.Select(v => v.Server).ToList());
+            });
+            if (srv == null || all == null) return "Server not found";
+            try
+            {
+                await Task.Run(() => { _config.SaveServers(all); HighPop.Games.RustPlugin.WriteManagedServerConfig(srv); });
+                return null;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
+            {
+                return ex.Message;
+            }
+        };
         _webApi.GetNetwork    = () => (network.CurrentBytesInPerSec, network.CurrentBytesOutPerSec);
         _webApi.GetLog = (id, offset) =>
         {

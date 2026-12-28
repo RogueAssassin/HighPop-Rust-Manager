@@ -11,7 +11,7 @@ namespace HighPop.Services;
 /// Lightweight embedded HTTP server exposing a REST API + single-page UI.
 /// Uses HttpListener (no ASP.NET Core dependency).
 /// </summary>
-public class WebApiService : IDisposable
+public partial class WebApiService : IDisposable
 {
     private HttpListener?  _listener;
     private CancellationTokenSource? _cts;
@@ -27,6 +27,9 @@ public class WebApiService : IDisposable
     // Injected for user management
     public UserService? Users { get; set; }
 
+    /// <summary>Process monitor for RustDedicated and for HighPop itself.</summary>
+    public PerformanceMonitorService? Perf { get; set; }
+
     // Callbacks wired by MainViewModel
     public Func<IEnumerable<GameServer>>?                   GetServers    { get; set; }
     public Func<string, Task>?                              StartServer   { get; set; }
@@ -35,6 +38,8 @@ public class WebApiService : IDisposable
     public Func<string, Task>?                              UpdateServer  { get; set; }
     public Func<string, Task>?                              BackupServer  { get; set; }
     public Func<string, string, Task>?                      SendCmd       { get; set; }
+    /// <summary>Runs a command and returns Rust's reply (ban list, ConVar values).</summary>
+    public Func<string, string, Task<(bool Ok, string Reply)>>? Query { get; set; }
     public Func<SystemMetrics>?                             GetMetrics    { get; set; }
     public Func<(double inKbs, double outKbs)>?             GetNetwork    { get; set; }
     /// <summary>Returns log lines for a server starting at the given offset index.</summary>
@@ -222,6 +227,32 @@ public class WebApiService : IDisposable
            && e.Count > MaxAuthFailures
            && DateTime.UtcNow - e.FirstUtc <= AuthFailureWindow;
 
+    private static object? TotalsJson(ProcessTotals? t) => t == null ? null : new
+    {
+        t.Processes,
+        CpuPercent = t.CpuPercent,   // share of the whole machine
+        CpuCores   = t.CpuCores,     // share of one core; 100 means one core fully used
+        MemoryMb   = t.MemoryMb,     // working set
+        PrivateMb  = t.PrivateMb,
+        t.Threads,
+    };
+
+    /// <summary>RustDedicated's own CPU and memory for one server, or null when it is not running.</summary>
+    private object? UsageFor(string serverId)
+    {
+        var m = Perf?.Get(serverId);
+        if (m == null || !m.Alive) return null;
+        return new
+        {
+            m.Pid,
+            CpuPercent = Math.Round(m.CurrentCpu, 1),
+            CpuCores   = Math.Round(m.CurrentCpuCore, 1),
+            MemoryMb   = m.CurrentMemMb,
+            PrivateMb  = m.PrivateMb,
+            m.Threads,
+        };
+    }
+
     /// <summary>Builds a Rust player action command; returns an error message, or null on success.</summary>
     private static string? TryAction(RustPlayerAction action, string target, out string? command)
     {
@@ -300,7 +331,7 @@ public class WebApiService : IDisposable
             if (!DashboardEnabled)
             {
                 resp.StatusCode = 403;
-                await SendHtml(resp, "<html><body style='font-family:sans-serif;background:#111316;color:#9299A4;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><p>Web dashboard is disabled. Enable it in HighPop Settings → Web Remote Control.</p></body></html>");
+                await SendHtml(resp, "<html><body style='font-family:sans-serif;background:#0a0a0b;color:#8e8e96;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><p>Web dashboard is disabled. Enable it in HighPop Settings → Web Remote Control.</p></body></html>");
                 return;
             }
             await SendHtml(resp, BuildUiHtml());
@@ -314,7 +345,7 @@ public class WebApiService : IDisposable
         {
             if (!DashboardEnabled) { resp.StatusCode = 403; resp.Close(); return; }
             var srv = GetServers?.Invoke().FirstOrDefault(s => s.Id == statusMatch.Groups[1].Value);
-            if (srv == null) { resp.StatusCode = 404; await SendHtml(resp, "<html><body style='background:#111316;color:#9299A4;font-family:sans-serif'>Server not found.</body></html>"); return; }
+            if (srv == null) { resp.StatusCode = 404; await SendHtml(resp, "<html><body style='background:#0a0a0b;color:#8e8e96;font-family:sans-serif'>Server not found.</body></html>"); return; }
             await SendHtml(resp, BuildStatusHtml(srv));
             return;
         }
@@ -404,7 +435,8 @@ public class WebApiService : IDisposable
                 await SendJson(resp, servers.Select(s => new {
                     s.Id, s.DisplayName, s.GameId, Status = s.Status.ToString(),
                     s.ServerPort, s.MaxPlayers, s.CurrentPlayers,
-                    Notes = s.Notes ?? "" }));
+                    Notes = s.Notes ?? "",
+                    Usage = UsageFor(s.Id) }));
                 return;
             }
 
@@ -426,6 +458,7 @@ public class WebApiService : IDisposable
                     Uptime = uptime ?? "--:--:--",
                     Players = players,
                     Notes  = srv.Notes ?? "",
+                    Usage  = UsageFor(sid),
                 });
                 return;
             }
@@ -456,6 +489,8 @@ public class WebApiService : IDisposable
                 return;
             }
 
+            if (await HandleManagementAsync(req, resp, path, authedUser?.Username ?? "api", isViewer)) return;
+
             if (req.HttpMethod == "GET" && path == "/api/system")
             {
                 var m = GetMetrics?.Invoke();
@@ -466,6 +501,10 @@ public class WebApiService : IDisposable
                     MemTotalGb   = Math.Round(m.MemTotalGb, 1),
                     NetworkInKbs  = net.HasValue ? Math.Round(net.Value.inKbs  / 1024, 1) : (double?)null,
                     NetworkOutKbs = net.HasValue ? Math.Round(net.Value.outKbs / 1024, 1) : (double?)null,
+                    Cores        = Environment.ProcessorCount,
+                    Rust         = TotalsJson(Perf?.GetServerTotals()),
+                    HighPop      = TotalsJson(Perf?.GetSelfTotals()),
+                    HighPopUptime = Perf != null ? (int)Perf.ManagerUptime.TotalSeconds : 0,
                 } : new object());
                 return;
             }
@@ -652,6 +691,20 @@ public class WebApiService : IDisposable
                     case "skipqueue":
                         if (!RustPlayerCommands.TrySkipQueue(sid, out var sqCmd, out var sqErr)) err = sqErr; else cmd = sqCmd;
                         break;
+                    case "kickall":
+                        var why = RustModerationCommands.CleanQuoted(Str("reason"));
+                        cmd = $"kickall \"{(why.Length == 0 ? "Kicked by admin" : why)}\"";
+                        break;
+                    case "moderator":
+                    case "owner":
+                        if (!RustModerationCommands.IsSteamId(sid)) { err = "A 17-digit Steam64 ID is required."; break; }
+                        cmd = $"{act}id {sid} \"{(pname.Length == 0 ? sid : pname)}\" \"Added from the HighPop dashboard\"";
+                        break;
+                    case "removemoderator":
+                    case "removeowner":
+                        if (!RustModerationCommands.IsSteamId(sid)) { err = "A 17-digit Steam64 ID is required."; break; }
+                        cmd = $"{act} {sid}";
+                        break;
                     case "message":
                         var msg = RustModerationCommands.CleanQuoted(Str("reason"));
                         if (msg.Length == 0) { err = "Type a message."; break; }
@@ -670,6 +723,9 @@ public class WebApiService : IDisposable
                 }
                 Users?.WriteAudit(authedUser?.Username ?? "api", "player_" + act, $"server={serverId} target={who} cmd={cmd}");
                 await (SendCmd?.Invoke(serverId, cmd) ?? Task.CompletedTask);
+                // Role changes only survive a restart once Rust writes users.cfg.
+                if (act is "moderator" or "owner" or "removemoderator" or "removeowner")
+                    await (SendCmd?.Invoke(serverId, "server.writecfg") ?? Task.CompletedTask);
                 await SendJson(resp, new { ok = true, action = summary });
                 return;
             }
@@ -822,23 +878,23 @@ public class WebApiService : IDisposable
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <title>{{Esc(srv.DisplayName)}} — Server Status</title>
 <style>
-body{font-family:-apple-system,Segoe UI,sans-serif;background:#111316;color:#B4BAC3;margin:0;padding:40px 16px;display:flex;justify-content:center}
-.card{background:#16191D;border:1px solid #2E343D;border-radius:6px;padding:28px 32px;max-width:420px;width:100%}
-h1{font-size:20px;margin:0 0 4px;color:#E8EAED}
-.sub{color:#9299A4;font-size:13px;margin-bottom:18px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:{{(isRunning ? "#4CB782" : "#6e7681")}}}
-.stat{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #242930;font-size:14px}
+body{font-family:-apple-system,Segoe UI,sans-serif;background:#0a0a0b;color:#b4b4ba;margin:0;padding:40px 16px;display:flex;justify-content:center}
+.card{background:#030304;border:1px solid #232326;border-radius:3px;padding:28px 32px;max-width:420px;width:100%}
+h1{font-size:20px;margin:0 0 4px;color:#f5f5f6}
+.sub{color:#8e8e96;font-size:13px;margin-bottom:18px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:{{(isRunning ? "#3ecf8e" : "#6e7681")}}}
+.stat{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #1e1e21;font-size:14px}
 ul{list-style:none;padding:0;margin:10px 0 0}
-li{padding:4px 0;font-size:13px;color:#E8EAED}
+li{padding:4px 0;font-size:13px;color:#f5f5f6}
 .footer{margin-top:18px;font-size:11px;color:#6e7681;text-align:center}
-.wake-btn{width:100%;margin-top:16px;background:#2F6AB5;border:none;border-radius:6px;padding:10px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-.wake-btn:disabled{background:#2E343D;color:#9299A4;cursor:default}
-.wake-msg{margin-top:8px;font-size:12px;color:#9299A4;text-align:center;min-height:16px}
+.wake-btn{width:100%;margin-top:16px;background:#ff5a32;border:none;border-radius:3px;padding:10px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.wake-btn:disabled{background:#232326;color:#8e8e96;cursor:default}
+.wake-msg{margin-top:8px;font-size:12px;color:#8e8e96;text-align:center;min-height:16px}
 </style>
 </head>
 <body>
 <div class="card">
-  <h1><img src="/favicon.ico" alt="HighPop" style="height:24px;vertical-align:middle;margin-right:8px;border-radius:4px"/>{{Esc(srv.DisplayName)}}</h1>
+  <h1><img src="/favicon.ico" alt="HighPop" style="height:24px;vertical-align:middle;margin-right:8px;border-radius:2px"/>{{Esc(srv.DisplayName)}}</h1>
   <div class="sub">{{Esc(gameName)}}</div>
   <div class="stat"><span><span class="dot"></span>Status</span><span>{{(isRunning ? "Online" : "Offline")}}</span></div>
   {{(isRunning ? $"""<div class="stat"><span>Uptime</span><span>{uptime}</span></div>""" : "")}}
@@ -884,67 +940,67 @@ li{padding:4px 0;font-size:13px;color:#E8EAED}
 <title>HighPop Dashboard</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAED;min-height:100vh}
+body{font-family:Figtree,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0a0a0b;color:#f5f5f6;min-height:100vh}
 /* Header */
-.hdr{background:#16191D;border-bottom:1px solid #2E343D;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+.hdr{background:#030304;border-bottom:1px solid #232326;padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
 .hdr-title{font-size:16px;font-weight:700;letter-spacing:-.3px}
-.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#9299A4}
-.badge{border-radius:6px;padding:3px 10px;font-size:12px;border:1px solid #2E343D;color:#9299A4;background:#242930}
-.badge.ok{border-color:#238636;color:#4CB782;background:#0d2116}
-.badge.err{border-color:#B4443F;color:#E5716B;background:#2a0f0f}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#8e8e96}
+.badge{border-radius:3px;padding:3px 10px;font-size:12px;border:1px solid #232326;color:#8e8e96;background:#1e1e21}
+.badge.ok{border-color:#238636;color:#3ecf8e;background:#0d2116}
+.badge.err{border-color:#B4443F;color:#ff7a75;background:#2a0f0f}
 /* Auth */
 .auth-wrap{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 80px)}
-.auth-card{background:#16191D;border:1px solid #2E343D;border-radius:6px;padding:36px 40px;width:380px}
+.auth-card{background:#030304;border:1px solid #232326;border-radius:3px;padding:36px 40px;width:380px}
 .auth-card h2{font-size:18px;margin-bottom:20px}
 .field{margin-bottom:14px}
-.field label{display:block;font-size:12px;color:#9299A4;margin-bottom:5px}
-.field input{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:9px 12px;color:#E8EAED;font-size:14px;outline:none;transition:border-color .15s}
-.field input:focus{border-color:#6EA8E8}
-.btn-full{width:100%;background:#2F6AB5;border:none;border-radius:6px;padding:10px;color:#fff;cursor:pointer;font-size:14px;font-weight:600}
-.btn-full:hover{background:#3A7BC8}
-.auth-msg{min-height:18px;margin:12px 0 0;font-size:12px;color:#E5736F}
-.auth-alt{display:block;margin-top:10px;font-size:12px;color:#6EA8E8;text-decoration:none}
+.field label{display:block;font-size:12px;color:#8e8e96;margin-bottom:5px}
+.field input{width:100%;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:9px 12px;color:#f5f5f6;font-size:14px;outline:none;transition:border-color .15s}
+.field input:focus{border-color:#ff5a32}
+.btn-full{width:100%;background:#ff5a32;border:none;border-radius:3px;padding:10px;color:#0a0a0b;cursor:pointer;font-size:14px;font-weight:600}
+.btn-full:hover{background:#ff7450}
+.auth-msg{min-height:18px;margin:12px 0 0;font-size:12px;color:#ff7a75}
+.auth-alt{display:block;margin-top:10px;font-size:12px;color:#ff5a32;text-decoration:none}
 .auth-alt:hover{text-decoration:underline}
 /* Main layout */
 .main{padding:20px 24px;max-width:1440px;margin:0 auto}
 /* System bar */
 .sysbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:22px}
-.sysc{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:14px 16px}
-.sysc .lbl{font-size:10px;color:#9299A4;margin-bottom:4px}
+.sysc{background:#030304;border:1px solid #232326;border-radius:3px;padding:14px 16px}
+.sysc .lbl{font-size:10px;color:#8e8e96;margin-bottom:4px}
 .sysc .val{font-size:20px;font-weight:700}
-.sysc .sub{font-size:11px;color:#9299A4;margin-top:2px}
+.sysc .sub{font-size:11px;color:#8e8e96;margin-top:2px}
 /* Section header */
 .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.sec-hdr h2{font-size:13px;font-weight:600;color:#9299A4;}
-.sortsel{background:#16191D;color:#B4BAC3;border:1px solid #2E343D;border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer}
+.sec-hdr h2{font-size:13px;font-weight:600;color:#8e8e96;}
+.sortsel{background:#030304;color:#b4b4ba;border:1px solid #232326;border-radius:3px;padding:5px 8px;font-size:12px;cursor:pointer}
 /* Server grid */
 .srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px}
-.srv{background:#16191D;border:1px solid #2E343D;border-radius:6px;overflow:hidden;transition:border-color .15s}
-.srv:hover{border-color:#6EA8E866}
+.srv{background:#030304;border:1px solid #232326;border-radius:3px;overflow:hidden;transition:border-color .15s}
+.srv:hover{border-color:#ff5a3266}
 /* Server card top */
 .srv-top{padding:16px 16px 12px}
 .srv-hdr{display:flex;align-items:flex-start;gap:10px}
 .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;}
-.dot.Running{color:#4CB782;background:#4CB782}
-.dot.Stopped,.dot.NotInstalled{color:#9299A4;background:#9299A4}
-.dot.Error{color:#E5716B;background:#E5716B}
-.dot.Starting,.dot.Stopping,.dot.Installing,.dot.Updating{color:#E0A93A;background:#E0A93A}
+.dot.Running{color:#3ecf8e;background:#3ecf8e}
+.dot.Stopped,.dot.NotInstalled{color:#8e8e96;background:#8e8e96}
+.dot.Error{color:#ff7a75;background:#ff7a75}
+.dot.Starting,.dot.Stopping,.dot.Installing,.dot.Updating{color:#f0b340;background:#f0b340}
 .srv-name{font-weight:600;font-size:14px}
-.srv-meta{font-size:11px;color:#9299A4;margin-top:2px}
-.srv-uptime{font-size:11px;color:#4CB782;font-family:Consolas,monospace;margin-top:2px}
+.srv-meta{font-size:11px;color:#8e8e96;margin-top:2px}
+.srv-uptime{font-size:11px;color:#3ecf8e;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;margin-top:2px}
 /* Stats row */
 .srv-stats{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
-.stat{font-size:11px;color:#9299A4;display:flex;flex-direction:column;gap:2px}
-.stat span{color:#E8EAED;font-weight:600;font-size:13px}
+.stat{font-size:11px;color:#8e8e96;display:flex;flex-direction:column;gap:2px}
+.stat span{color:#f5f5f6;font-weight:600;font-size:13px}
 /* Mini perf sparkline */
 .spark{width:100%;height:28px;margin-top:8px;display:none}
 /* Player pills */
 .players-row{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;min-height:0}
-.player-pill{background:#242930;border:1px solid #2E343D;border-radius:4px;padding:2px 7px;font-size:11px;color:#B4BAC3}
-.player-pill .ping{color:#9299A4;font-size:10px}
+.player-pill{background:#1e1e21;border:1px solid #232326;border-radius:2px;padding:2px 7px;font-size:11px;color:#b4b4ba}
+.player-pill .ping{color:#8e8e96;font-size:10px}
 /* Action buttons */
-.srv-btns{padding:10px 16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;border-top:1px solid #242930}
-.btn{border:none;border-radius:6px;padding:5px 4px;cursor:pointer;font-size:12px;font-weight:500;transition:opacity .15s;white-space:nowrap;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.srv-btns{padding:10px 16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;border-top:1px solid #1e1e21}
+.btn{border:none;border-radius:3px;padding:5px 4px;cursor:pointer;font-size:12px;font-weight:500;transition:opacity .15s;white-space:nowrap;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:500px){
   .srv-btns{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -952,56 +1008,56 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 .btn:hover:not(:disabled){opacity:.85}
 .bg{background:#2E7D57;color:#fff}
 .br{background:#B4443F;color:#fff}
-.bb{background:#2F6AB5;color:#fff}
-.bo{background:#242930;color:#E8EAED;border:1px solid #2E343D}
+.bb{background:#ff5a32;color:#0a0a0b;font-weight:600}
+.bo{background:#1e1e21;color:#f5f5f6;border:1px solid #232326}
 /* Console row */
-.con-row{padding:8px 16px 10px;display:flex;gap:6px;border-top:1px solid #242930}
-.con-row input{flex:1;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:5px 10px;color:#E8EAED;font-size:12px;font-family:Consolas,monospace;outline:none;transition:border-color .15s}
-.con-row input:focus{border-color:#6EA8E8}
+.con-row{padding:8px 16px 10px;display:flex;gap:6px;border-top:1px solid #1e1e21}
+.con-row input{flex:1;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:5px 10px;color:#f5f5f6;font-size:12px;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;outline:none;transition:border-color .15s}
+.con-row input:focus{border-color:#ff5a32}
 /* Log panel */
-.log-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.log-toggle:hover{color:#E8EAED}
-.log-box{display:none;background:#111316;border-top:1px solid #242930;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.5}
+.log-toggle{background:none;border:none;color:#8e8e96;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.log-toggle:hover{color:#f5f5f6}
+.log-box{display:none;background:#0a0a0b;border-top:1px solid #1e1e21;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5}
 .log-box.open{display:block}
-.log-line{color:#9299A4;white-space:pre-wrap;word-break:break-all}
+.log-line{color:#8e8e96;white-space:pre-wrap;word-break:break-all}
 .log-wait{color:#6b7380;font-style:italic}
-.log-line.System{color:#6EA8E8}
-.log-line.Warning{color:#d29922}
-.log-line.Error{color:#E5716B}
+.log-line.System{color:#6cb2ff}
+.log-line.Warning{color:#f0b340}
+.log-line.Error{color:#ff7a75}
 /* Backup row */
 #bkrow_* div:last-child{border-bottom:none}
 /* Toast */
-.toast{position:fixed;bottom:20px;right:20px;background:#238636;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
+.toast{position:fixed;bottom:20px;right:20px;background:#238636;color:#fff;padding:10px 18px;border-radius:3px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
 .toast.show{opacity:1}
 .toast.err-t{background:#B4443F}
 /* Notes */
-.notes-wrap{padding:6px 16px 10px;border-top:1px solid #242930}
-.notes-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.notes-toggle:hover{color:#E8EAED}
+.notes-wrap{padding:6px 16px 10px;border-top:1px solid #1e1e21}
+.notes-toggle{background:none;border:none;color:#8e8e96;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.notes-toggle:hover{color:#f5f5f6}
 .notes-area{display:none;flex-direction:column;gap:5px}
 .notes-area.open{display:flex}
-.notes-area textarea{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:7px 10px;color:#E8EAED;font-size:12px;font-family:'Segoe UI',system-ui,sans-serif;resize:vertical;min-height:64px;outline:none;transition:border-color .15s}
-.notes-area textarea:focus{border-color:#6EA8E8}
-.notes-save{align-self:flex-end;background:#238636;border:none;border-radius:6px;padding:4px 14px;color:#fff;font-size:12px;cursor:pointer}
+.notes-area textarea{width:100%;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:7px 10px;color:#f5f5f6;font-size:12px;font-family:Figtree,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;resize:vertical;min-height:64px;outline:none;transition:border-color .15s}
+.notes-area textarea:focus{border-color:#ff5a32}
+.notes-save{align-self:flex-end;background:#238636;border:none;border-radius:3px;padding:4px 14px;color:#fff;font-size:12px;cursor:pointer}
 .notes-save:hover{background:#2ea043}
 /* Scheduled tasks */
 .sched-section{margin-top:22px}
 .sched-list{display:flex;flex-direction:column;gap:8px}
-.sched-item{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sched-item{background:#030304;border:1px solid #232326;border-radius:3px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sched-item .si-name{font-size:13px;font-weight:600;flex:1;min-width:120px}
-.sched-item .si-meta{font-size:11px;color:#9299A4;display:flex;gap:14px;flex-wrap:wrap}
-.sched-item .si-tag{background:#242930;border:1px solid #2E343D;border-radius:4px;padding:2px 8px;font-size:11px;color:#B4BAC3}
+.sched-item .si-meta{font-size:11px;color:#8e8e96;display:flex;gap:14px;flex-wrap:wrap}
+.sched-item .si-tag{background:#1e1e21;border:1px solid #232326;border-radius:2px;padding:2px 8px;font-size:11px;color:#b4b4ba}
 .sched-item .si-disabled{opacity:.45}
 /* Player list panel */
-.players-panel{padding:6px 16px 10px;border-top:1px solid #242930;display:none}
+.players-panel{padding:6px 16px 10px;border-top:1px solid #1e1e21;display:none}
 .players-panel.open{display:block}
-.players-toggle{background:none;border:none;color:#9299A4;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
-.players-toggle:hover{color:#E8EAED}
-.player-row{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #24293018;font-size:12px;align-items:center}
+.players-toggle{background:none;border:none;color:#8e8e96;font-size:11px;cursor:pointer;padding:4px 16px 8px;display:block;width:100%;text-align:left}
+.players-toggle:hover{color:#f5f5f6}
+.player-row{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #1e1e2118;font-size:12px;align-items:center}
 .player-row:last-child{border-bottom:none}
-.player-row .pn{color:#E8EAED;flex:1}
-.player-row .pp{color:#9299A4;font-size:11px;width:48px;text-align:right}
-.player-row .pt{color:#9299A4;font-size:11px;width:64px;text-align:right}
+.player-row .pn{color:#f5f5f6;flex:1}
+.player-row .pp{color:#8e8e96;font-size:11px;width:48px;text-align:right}
+.player-row .pt{color:#8e8e96;font-size:11px;width:64px;text-align:right}
 /* Responsive */
 @media(max-width:640px){
   .hdr{padding:10px 14px}
@@ -1018,78 +1074,92 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#111316;color:#E8EAE
 }
 /* Master-detail layout */
 .split{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
-.srv-side{background:#16191D;border:1px solid #2E343D;border-radius:6px;overflow:hidden;position:sticky;top:12px}
-.side-hdr{display:flex;gap:8px;padding:10px;border-bottom:1px solid #242930}
-.side-hdr input{flex:1;min-width:0;background:#111316;border:1px solid #2E343D;border-radius:6px;padding:6px 9px;color:#E8EAED;font-size:12px;outline:none}
-.side-hdr input:focus{border-color:#6EA8E8}
-.srv-row{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1d2126}
-.srv-row:hover{background:#1b1f24}
-.srv-row.sel{background:#1f252c;border-left-color:#6EA8E8}
+.srv-side{background:#030304;border:1px solid #232326;border-radius:3px;overflow:hidden;position:sticky;top:12px}
+.side-hdr{display:flex;gap:8px;padding:10px;border-bottom:1px solid #1e1e21}
+.side-hdr input{flex:1;min-width:0;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:6px 9px;color:#f5f5f6;font-size:12px;outline:none}
+.side-hdr input:focus{border-color:#ff5a32}
+.srv-row{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1e1e21}
+.srv-row:hover{background:#161618}
+.srv-row.sel{background:#161618;border-left-color:#ff5a32}
 .srv-row .dot{margin-top:0}
 .srv-row .rn{flex:1;min-width:0}
 .srv-row .rn b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.srv-row .rn span{font-size:11px;color:#9299A4}
-.srv-row .rp{font-size:12px;color:#B4BAC3;font-variant-numeric:tabular-nums}
-.side-empty{padding:16px;font-size:12px;color:#9299A4}
+.srv-row .rn span{font-size:11px;color:#8e8e96}
+.srv-row .rp{font-size:12px;color:#b4b4ba;font-variant-numeric:tabular-nums}
+.side-empty{padding:16px;font-size:12px;color:#8e8e96}
 .srv{display:none}
 .srv.sel{display:block}
 .d-head{display:flex;align-items:center;gap:12px;padding:16px 18px;flex-wrap:wrap}
 .d-title{flex:1;min-width:160px}
 .d-actions{display:flex;gap:6px;flex-wrap:wrap}
 .d-actions .btn{padding:6px 12px}
-.tabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid #242930;border-bottom:1px solid #242930;background:#13161a;overflow-x:auto}
-.tab{background:none;border:none;border-bottom:2px solid transparent;color:#9299A4;padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
-.tab:hover{color:#E8EAED}
-.tab.on{color:#E8EAED;border-bottom-color:#6EA8E8}
+.tabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid #1e1e21;border-bottom:1px solid #1e1e21;background:#0a0a0b;overflow-x:auto}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:#8e8e96;padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:#f5f5f6}
+.tab.on{color:#f5f5f6;border-bottom-color:#ff5a32}
 .pane{display:none;padding:16px 18px}
 .pane.on{display:block}
 .ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:12px}
-.ov-grid .stat{background:#111316;border:1px solid #242930;border-radius:6px;padding:10px 12px}
+.ov-grid .stat{background:#0a0a0b;border:1px solid #1e1e21;border-radius:3px;padding:10px 12px}
 .ov-grid .stat span{display:block;font-size:16px;margin-bottom:2px}
 .pane .spark{height:48px}
 .ptool-bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
-.ptool-bar input,.pt-grid input,.pt-grid select,.modal input,.modal select{background:#111316;border:1px solid #2E343D;border-radius:6px;padding:6px 9px;color:#E8EAED;font-size:12px;outline:none;min-width:0}
-.ptool-bar input:focus,.pt-grid input:focus,.pt-grid select:focus,.modal input:focus{border-color:#6EA8E8}
+.ptool-bar input,.pt-grid input,.pt-grid select,.modal input,.modal select{background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:6px 9px;color:#f5f5f6;font-size:12px;outline:none;min-width:0}
+.ptool-bar input:focus,.pt-grid input:focus,.pt-grid select:focus,.modal input:focus{border-color:#ff5a32}
 .ptool-bar .grow{flex:1;min-width:140px}
 table.pl{width:100%;border-collapse:collapse;font-size:12px}
-table.pl th{text-align:left;font-size:10px;font-weight:600;color:#9299A4;padding:6px 8px;border-bottom:1px solid #2E343D;text-transform:uppercase;letter-spacing:.04em}
-table.pl td{padding:7px 8px;border-bottom:1px solid #1d2126;vertical-align:middle}
-table.pl tr.picked td{background:#1a2330}
-table.pl .nm{font-weight:600;color:#E8EAED}
-table.pl .id{font-family:Consolas,monospace;color:#9299A4;font-size:11px}
+table.pl th{text-align:left;font-size:10px;font-weight:600;color:#8e8e96;padding:6px 8px;border-bottom:1px solid #232326}
+table.pl td{padding:7px 8px;border-bottom:1px solid #1e1e21;vertical-align:middle}
+table.pl tr.picked td{background:#21120e}
+table.pl .nm{font-weight:600;color:#f5f5f6}
+table.pl .id{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;color:#8e8e96;font-size:11px}
 table.pl td.ac{text-align:right;white-space:nowrap}
-.flag{display:inline-block;font-size:10px;border-radius:4px;padding:1px 6px;margin-left:6px;border:1px solid #2E343D;color:#E0A93A}
-.flag.bad{color:#E5716B;border-color:#B4443F}
+.flag{display:inline-block;font-size:10px;border-radius:2px;padding:1px 6px;margin-left:6px;border:1px solid #232326;color:#f0b340}
+.flag.bad{color:#ff7a75;border-color:#B4443F}
 .btn.sm{padding:3px 9px;font-size:11px}
-.pt-box{margin-top:16px;border:1px solid #242930;border-radius:6px;background:#111316}
+.pt-box{margin-top:16px;border:1px solid #1e1e21;border-radius:3px;background:#0a0a0b}
 .pt-box>summary{cursor:pointer;padding:10px 14px;font-size:13px;font-weight:600;list-style:none}
 .pt-box>summary::-webkit-details-marker{display:none}
-.pt-box[open]>summary{border-bottom:1px solid #242930}
+.pt-box[open]>summary{border-bottom:1px solid #1e1e21}
 .pt-inner{padding:14px;display:grid;gap:16px}
-.pt-sec h4{font-size:11px;color:#9299A4;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.pt-sec h4{font-size:11px;color:#8e8e96;font-weight:600;margin-bottom:8px}
 .pt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
-.pt-grid label{display:block;font-size:11px;color:#9299A4;margin-bottom:3px}
+.pt-grid label{display:block;font-size:11px;color:#8e8e96;margin-bottom:3px}
 .pt-grid input,.pt-grid select{width:100%}
 .pt-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .itemsel,select,.log-box,textarea{color-scheme:dark}
-.itemsel{width:100%;background:#111316;border:1px solid #2E343D;border-radius:6px;color:#E8EAED;font-size:12px;padding:4px}
+.itemsel{width:100%;background:#0a0a0b;border:1px solid #232326;border-radius:3px;color:#f5f5f6;font-size:12px;padding:4px}
 .itemsel option{padding:3px 6px}
-.hint{font-size:11px;color:#9299A4;margin-top:6px}
-.con-pane .log-box{max-height:420px;min-height:220px;border:1px solid #242930;border-radius:6px}
+.hint{font-size:11px;color:#8e8e96;margin-top:6px}
+.con-pane .log-box{max-height:420px;min-height:220px;border:1px solid #1e1e21;border-radius:3px}
 .con-pane .con-row{padding:10px 0 0;border-top:none}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:120}
-.modal{background:#16191D;border:1px solid #2E343D;border-radius:8px;padding:20px;width:min(420px,92vw)}
+.modal{background:#030304;border:1px solid #232326;border-radius:3px;padding:20px;width:min(420px,92vw)}
 .modal h3{font-size:15px;margin-bottom:12px}
-.modal label{display:block;font-size:12px;color:#9299A4;margin:10px 0 4px}
+.modal label{display:block;font-size:12px;color:#8e8e96;margin:10px 0 4px}
 .modal input,.modal select{width:100%}
 .modal .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-.empty{font-size:12px;color:#9299A4;padding:10px 0}
-.quick-cmds{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#9299A4}
+.empty{font-size:12px;color:#8e8e96;padding:10px 0}
+.sysc.hl{border-top:2px solid #ff5a32}
+.sysc .val{font-variant-numeric:tabular-nums}
+.ov-grid .stat small{display:block;font-size:10px;color:#8e8e96;margin-top:2px}
+.sub-h{font-size:13px;font-weight:600;margin:16px 0 8px}
+.sub-h:first-child{margin-top:0}
+.lrow{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #1e1e21}
+.lrow code{flex:1;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:11px;color:#b4b4ba;word-break:break-all}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 140px auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #1e1e21;font-size:12px}
+.srow small{display:block;color:#8e8e96;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:10px}
+.srow input,.srow select{background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:6px 9px;color:#f5f5f6;font-size:12px;min-width:0;color-scheme:dark}
+.kv{display:grid;grid-template-columns:minmax(130px,200px) minmax(0,1fr);font-size:12px}
+.kv dt{color:#8e8e96;padding:5px 0;border-bottom:1px solid #1e1e21}
+.kv dd{padding:5px 0;border-bottom:1px solid #1e1e21;word-break:break-all}
+.cmdline{background:#0a0a0b;border:1px solid #1e1e21;border-radius:3px;padding:10px;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:11px;color:#b4b4ba;white-space:pre-wrap;word-break:break-all}
+.quick-cmds{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#8e8e96}
 .con-pane .con-row{align-items:center}
-.con-row select{background:#111316;border:1px solid #2E343D;border-radius:6px;padding:5px 8px;color:#E8EAED;font-size:12px;outline:none}
+.con-row select{background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:5px 8px;color:#f5f5f6;font-size:12px;outline:none}
 .con-pane .hint{margin-top:8px}
 @media(max-width:860px){
-.split{grid-template-columns:1fr}
+.split{grid-template-columns:minmax(0,1fr)}
 .srv-side{position:static}
 }
 </style>
@@ -1134,11 +1204,12 @@ table.pl td.ac{text-align:right;white-space:nowrap}
   <div class="main">
     <!-- System metrics -->
     <div class="sysbar">
-      <div class="sysc"><div class="lbl">CPU</div><div class="val" id="sCpu">—</div></div>
-      <div class="sysc"><div class="lbl">Memory</div><div class="val" id="sMem">—</div><div class="sub" id="sMemSub"></div></div>
-      <div class="sysc"><div class="lbl">Running</div><div class="val" id="sRun">—</div><div class="sub" id="sTotal"></div></div>
-      <div class="sysc"><div class="lbl">BW ↓</div><div class="val" id="sNetIn">—</div></div>
-      <div class="sysc"><div class="lbl">BW ↑</div><div class="val" id="sNetOut">—</div></div>
+      <div class="sysc hl"><div class="lbl">RustDedicated CPU</div><div class="val" id="sRustCpu">—</div><div class="sub" id="sRustCpuSub"></div></div>
+      <div class="sysc hl"><div class="lbl">RustDedicated memory</div><div class="val" id="sRustMem">—</div><div class="sub" id="sRustMemSub"></div></div>
+      <div class="sysc"><div class="lbl">HighPop itself</div><div class="val" id="sHpMem">—</div><div class="sub" id="sHpSub"></div></div>
+      <div class="sysc"><div class="lbl">Whole machine</div><div class="val" id="sCpu">—</div><div class="sub"><span id="sMem">—</span> <span id="sMemSub"></span></div></div>
+      <div class="sysc"><div class="lbl">Servers running</div><div class="val" id="sRun">—</div><div class="sub" id="sTotal"></div></div>
+      <div class="sysc"><div class="lbl">Network</div><div class="val net">↓ <span id="sNetIn">—</span></div><div class="sub">↑ <span id="sNetOut">—</span></div></div>
     </div>
     <!-- Servers: list on the left, selected server on the right -->
     <div class="split">
@@ -1256,15 +1327,30 @@ async function loadAll(){
 
 // ── System bar ───────────────────────────────────────────────────────────
 function fmtNet(v){if(v==null)return'—';return v<1024?v.toFixed(0)+' KB/s':(v/1024).toFixed(1)+' MB/s';}
+function fmtMb(mb){return mb==null?'—':mb>=1024?(mb/1024).toFixed(2)+' GB':mb+' MB';}
+function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
 function renderSys(s,sv){
-  document.getElementById('sCpu').textContent  =s.CpuPercent!=null?s.CpuPercent.toFixed(1)+'%':'—';
-  document.getElementById('sMem').textContent  =s.MemUsedGb!=null?s.MemUsedGb.toFixed(1)+' GB':'—';
-  document.getElementById('sMemSub').textContent=s.MemTotalGb?'/ '+s.MemTotalGb.toFixed(1)+' GB':'';
+  const r=s.Rust,h=s.HighPop,cores=s.Cores||1;
   const run=sv.filter(x=>x.Status==='Running').length;
-  document.getElementById('sRun').textContent   =run;
-  document.getElementById('sTotal').textContent ='/ '+sv.length+' total';
-  document.getElementById('sNetIn').textContent =fmtNet(s.NetworkInKbs);
-  document.getElementById('sNetOut').textContent=fmtNet(s.NetworkOutKbs);
+  setText('sRustCpu',r&&r.Processes?r.CpuPercent.toFixed(1)+'%':'—');
+  setText('sRustCpuSub',r&&r.Processes?(r.CpuCores/100).toFixed(2)+' of '+cores+' cores':'No server running');
+  setText('sRustMem',r&&r.Processes?fmtMb(r.MemoryMb):'—');
+  setText('sRustMemSub',r&&r.Processes?fmtMb(r.PrivateMb)+' committed':'');
+  setText('sHpMem',h&&h.Processes?fmtMb(h.MemoryMb):'—');
+  setText('sHpSub',h&&h.Processes?h.CpuPercent.toFixed(1)+'% CPU':'');
+  setText('sCpu',s.CpuPercent!=null?s.CpuPercent.toFixed(1)+'% CPU':'—');
+  setText('sMem',s.MemUsedGb!=null?s.MemUsedGb.toFixed(1)+' GB':'—');
+  setText('sMemSub',s.MemTotalGb?'of '+s.MemTotalGb.toFixed(1)+' GB RAM':'');
+  setText('sRun',run);
+  setText('sTotal','of '+sv.length);
+  setText('sNetIn',fmtNet(s.NetworkInKbs));
+  setText('sNetOut',fmtNet(s.NetworkOutKbs));
+}
+function renderUsage(id,u){
+  setText('ov_cpu_'+id,u?u.CpuPercent.toFixed(1)+'%':'—');
+  setText('ov_cpusub_'+id,u?(u.CpuCores/100).toFixed(2)+' cores · '+u.Threads+' threads':'');
+  setText('ov_mem_'+id,u?fmtMb(u.MemoryMb):'—');
+  setText('ov_memsub_'+id,u?fmtMb(u.PrivateMb)+' committed · PID '+u.Pid:'');
 }
 
 // ── Server cards ──────────────────────────────────────────────────────────
@@ -1325,7 +1411,7 @@ function selectServer(id){
   setTab(id,tabOf[id]||'overview');
 }
 
-const TABS=[['overview','Overview'],['players','Players'],['console','Console'],['backups','Backups'],['notes','Notes']];
+const TABS=[['overview','Overview'],['players','Players'],['console','Console'],['lists','Bans &amp; mutes'],['settings','Settings'],['info','Startup &amp; info'],['backups','Backups'],['notes','Notes']];
 function setTab(id,t){
   const prev=tabOf[id];
   tabOf[id]=t;
@@ -1335,6 +1421,9 @@ function setTab(id,t){
   if(t==='console')openLog(id);
   if(t==='backups')loadBackups(id);
   if(t==='players'){fetchDetail(id);ensureItems();}
+  if(t==='info')loadInfo(id);
+  if(t==='settings')loadSettings(id);
+  if(t==='lists')loadLists(id);
 }
 
 function upsertCard(s){
@@ -1367,8 +1456,10 @@ function upsertCard(s){
     <div class="stat"><span id="pl_${id}">${s.CurrentPlayers}/${s.MaxPlayers}</span>Players</div>
     <div class="stat"><span>${s.ServerPort}</span>Port</div>
     <div class="stat"><span id="up_${id}">—</span>Uptime</div>
+    <div class="stat"><span id="ov_cpu_${id}">—</span>Rust CPU<small id="ov_cpusub_${id}"></small></div>
+    <div class="stat"><span id="ov_mem_${id}">—</span>Rust memory<small id="ov_memsub_${id}"></small></div>
   </div>
-  <div class="stat" style="font-size:11px;color:#9299A4;margin-bottom:4px">CPU, last 5 minutes</div>
+  <div class="stat" style="font-size:11px;color:#8e8e96;margin-bottom:4px">CPU, last 5 minutes</div>
   <svg class="spark" id="spark_${id}" viewBox="0 0 100 28" preserveAspectRatio="none"></svg>
   <div class="empty" id="spark_none_${id}" style="display:none">Chart appears while the server is running.</div>
 </div>
@@ -1403,6 +1494,13 @@ function upsertCard(s){
           <button class="btn bo sm" onclick="ptool('${id}','unlockblueprints')">Unlock blueprints</button>
           <button class="btn br sm" onclick="ptool('${id}','kill')">Kill</button>
           <button class="btn br sm" onclick="ptool('${id}','clearinventory')">Clear inventory</button>
+        </div>
+        <div class="pt-row">
+          <span class="hint">Server roles:</span>
+          <button class="btn bo sm" onclick="ptool('${id}','moderator')">Make moderator</button>
+          <button class="btn bo sm" onclick="ptool('${id}','removemoderator')">Remove moderator</button>
+          <button class="btn bo sm" onclick="ptool('${id}','owner')">Make owner</button>
+          <button class="btn bo sm" onclick="ptool('${id}','removeowner')">Remove owner</button>
         </div>
         <div class="hint">Commands go to the server over WebRCON and are recorded in the HighPop audit log. Bans need the 17-digit SteamID.</div>
       </div>
@@ -1457,6 +1555,16 @@ function upsertCard(s){
   <div class="hint" id="chint_${id}">Runs a Rust console command. Replies show in the log above. Use Chat to speak to everyone in game.</div>
 </div>
 
+<div class="pane" id="pane_lists_${id}">
+  <div class="ptool-bar"><button class="btn bo" onclick="loadLists('${id}')">Refresh</button><button class="btn br" onclick="kickAll('${id}')">Kick everyone</button></div>
+  <h4 class="sub-h">Banned players</h4><div id="bans_${id}"></div>
+  <h4 class="sub-h">Muted players</h4><div id="mutes_${id}"></div>
+</div>
+
+<div class="pane" id="pane_settings_${id}"><div class="hint" id="sethint_${id}"></div><div id="settings_${id}"></div></div>
+
+<div class="pane" id="pane_info_${id}"><div id="info_${id}"></div></div>
+
 <div class="pane" id="pane_backups_${id}"><div id="bkrow_${id}"></div></div>
 
 <div class="pane" id="pane_notes_${id}">
@@ -1489,6 +1597,7 @@ function upsertCard(s){
     const none=document.getElementById('spark_none_'+s.Id);if(none)none.style.display='';
     const upEl=document.getElementById('up_'+s.Id);if(upEl)upEl.textContent='—';
     playersCache[s.Id]=[];renderPlayers(s.Id);
+    renderUsage(s.Id,null);
     if(_serverNotes[s.Id]==null&&s.Notes!=null){
       _serverNotes[s.Id]=s.Notes;
       const ntxt=document.getElementById('ntxt_'+s.Id);
@@ -1507,6 +1616,7 @@ async function fetchDetail(id,force){
     if(el)el.textContent=d.Uptime;
     const plEl=document.getElementById('pl_'+id);
     if(plEl)plEl.textContent=d.Players.length+'/'+d.MaxPlayers;
+    renderUsage(id,d.Usage);
     playersCache[id]=d.Players;
     renderPlayers(id);
     const ntxt=document.getElementById('ntxt_'+id);
@@ -1549,6 +1659,76 @@ function pickPlayer(id,sid){
   renderPlayers(id);
   const box=document.getElementById('ptbox_'+id);
   if(box){box.open=true;box.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+// ── Bans, settings and startup details ───────────────────────────────────
+async function loadLists(id){
+  const bans=document.getElementById('bans_'+id),mutes=document.getElementById('mutes_'+id);
+  if(!bans||!mutes)return;
+  bans.innerHTML=mutes.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const d=await api('servers/'+id+'/lists');
+    const draw=(box,list,action,label,none)=>{
+      if(list.error){box.innerHTML=`<div class="empty">${esc(list.error)}</div>`;return;}
+      if(!list.rows.length){box.innerHTML=`<div class="empty">${none}</div>`;return;}
+      box.innerHTML=list.rows.map(r=>`<div class="lrow"><code>${esc(r.text)}</code>${r.steamId?`<button class="btn bo sm" onclick="listAct('${id}','${action}','${r.steamId}')">${label}</button>`:''}</div>`).join('');
+    };
+    draw(bans,d.bans,'unban','Unban','Nobody is banned.');
+    draw(mutes,d.mutes,'unmute','Unmute','Nobody is muted.');
+  }catch(e){bans.innerHTML=mutes.innerHTML='<div class="empty">Could not load the lists.</div>';}
+}
+async function listAct(id,action,sid){
+  if(!confirm((action==='unban'?'Unban ':'Unmute ')+sid+'?'))return;
+  await sendPlayer(id,{action,steamId:sid},'Sent');
+  setTimeout(()=>loadLists(id),1500);
+}
+function kickAll(id){
+  askModal('Kick everyone',[{label:'Reason',ph:'Server restarting'}],'Kick all',v=>sendPlayer(id,{action:'kickall',reason:v[0]},'Kicked everyone'),true);
+}
+async function loadSettings(id){
+  const box=document.getElementById('settings_'+id);
+  if(!box)return;
+  box.innerHTML='<div class="empty">Reading settings…</div>';
+  try{
+    const d=await api('servers/'+id+'/settings');
+    setText('sethint_'+id,d.live?'Changes apply to the running server and are saved to server.cfg.':'The server is not reachable over WebRCON. Changes are saved to server.cfg and apply on the next start.');
+    let group='';
+    box.innerHTML=d.settings.map(s=>{
+      const now=s.live??s.saved??'';
+      const head=s.Group!==group?`<h4 class="sub-h">${esc(group=s.Group)}</h4>`:'';
+      const field=s.Kind==='bool'
+        ?`<select id="set_${id}_${s.Name}"><option value="" ${now===''?'selected':''}>Not set</option><option value="true" ${/^true$/i.test(now)?'selected':''}>On</option><option value="false" ${/^false$/i.test(now)?'selected':''}>Off</option></select>`
+        :`<input id="set_${id}_${s.Name}" type="number" step="any" min="${s.Min}" max="${s.Max}" value="${esc(now)}" placeholder="Rust default">`;
+      return head+`<div class="srow"><label for="set_${id}_${s.Name}">${esc(s.Label)}<small>${esc(s.Name)}</small></label>${field}<button class="btn bo sm" onclick="saveSetting('${id}','${s.Name}')">Save</button></div>`;
+    }).join('');
+  }catch(e){box.innerHTML='<div class="empty">Could not load settings.</div>';}
+}
+async function saveSetting(id,name){
+  const el=document.getElementById('set_'+id+'_'+name);
+  if(!el||el.value===''){toast('Choose a value first',true);return;}
+  try{
+    const r=await api('servers/'+id+'/settings','POST',{name,value:el.value});
+    toast(r.appliedNow?'Saved and applied':'Saved for the next start');
+  }catch(e){toast(e===403?'Your account cannot change settings.':'Not saved: check the value.',true);}
+}
+async function loadInfo(id){
+  const box=document.getElementById('info_'+id);
+  if(!box)return;
+  box.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const d=await api('servers/'+id+'/info');
+    const r=d.report,l=d.live;
+    const table=(title,rows)=>`<h4 class="sub-h">${title}</h4><dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v===''||v==null?'—':v))}</dd>`).join('')}</dl>`;
+    let html='';
+    if(l)html+=table('Live',[['Server FPS',l.Framerate],['Players',l.Players+' of '+l.MaxPlayers],['Queued / joining',l.Queued+' / '+l.Joining],['Entities',l.EntityCount],['Game memory (Rust reports)',fmtMb(l.Memory)],['In-game time',l.GameTime]]);
+    html+=table('Map',[['Level',r.Map.Level],['Seed',r.Map.Seed],['World size',r.Map.WorldSize],['Custom map URL',r.Map.LevelUrl]]);
+    html+=table('Startup',[['Identity',r.Runtime.Identity],['Tick rate',r.Runtime.TickRate],['FPS limit',r.Runtime.FpsLimit],['Save every (s)',r.Runtime.SaveIntervalSeconds],['Max players',r.Runtime.MaxPlayers],['Tags',r.Runtime.Tags],['Description',r.Runtime.Description]]);
+    html+=table('Ports',[['Game (UDP)',r.Ports.Game],['Query (UDP)',r.Ports.Query],['WebRCON (TCP)',r.Ports.Rcon],['Rust+ (TCP)',r.Ports.App],['RCON password',r.Ports.RconPasswordSet?'Set':'Missing']]);
+    html+=table('Mods',[['Oxide',r.Mods.Oxide||'Not installed'],['Carbon',r.Mods.Carbon?'Installed':'Not installed'],['RogueRust',r.Mods.RogueRust||'Not installed']]);
+    html+=table('server.cfg variables set by HighPop',r.Variables.length?r.Variables.map(v=>[esc(v.Name),v.Value]):[['None','']]);
+    if(r.Launch)html+=table('Folders',[['Install',r.Launch.InstallPath],['Config file',r.Launch.ConfigFile],['Log folder',r.Launch.LogFolder]])+`<h4 class="sub-h">Launch command (password hidden)</h4><pre class="cmdline">${esc(r.Launch.Executable+' '+r.Launch.Arguments)}</pre>`;
+    box.innerHTML=html;
+  }catch(e){box.innerHTML='<div class="empty">Could not load the server details.</div>';}
 }
 
 // ── Player tools ──────────────────────────────────────────────────────────
@@ -1605,6 +1785,12 @@ function ptool(id,action){
       if(!confirm('Ban '+nm+(val('pt_dur')?' for '+val('pt_dur'):' permanently')+'?'))return;
       sendPlayer(id,{...base,reason:val('pt_reason'),duration:val('pt_dur')},'Banned '+nm);break;
     case 'unban':sendPlayer(id,base,'Unbanned '+nm);break;
+    case 'moderator':case 'owner':case 'removemoderator':case 'removeowner':{
+      if(!tg.steamId){toast('Roles need the 17-digit SteamID',true);return;}
+      const role=action.endsWith('owner')?'owner':'moderator';
+      const removing=action.startsWith('remove');
+      if(!confirm((removing?'Remove '+role+' access from ':'Give '+role+' access to ')+nm+'?'))return;
+      sendPlayer(id,base,(removing?'Removed ':'Granted ')+role+': '+nm);break;}
     case 'kill':if(!confirm('Kill '+nm+'? They drop their inventory where they stand.'))return;sendPlayer(id,base,'Killed '+nm);break;
     case 'clearinventory':if(!confirm('Delete everything in '+nm+"'s inventory? This cannot be undone."))return;sendPlayer(id,base,'Cleared '+nm+"'s inventory");break;
     case 'give':case 'giveall':{
@@ -1696,7 +1882,7 @@ async function loadScheduled(){
     <span>${esc(t.frequency)}</span>
     ${t.lastRun?`<span>Last: ${esc(t.lastRun)}</span>`:''}
     ${t.nextRun?`<span>Next: ${esc(t.nextRun)}</span>`:''}
-    ${!t.IsEnabled?'<span style="color:#E5716B">Disabled</span>':''}
+    ${!t.IsEnabled?'<span style="color:#ff7a75">Disabled</span>':''}
   </div>
   <button class="btn bo" style="white-space:nowrap" onclick="runTask('${t.Id}')">Run now</button>
 </div>`).join('');
@@ -1722,7 +1908,7 @@ async function fetchPerf(id){
       const y=h-(Math.max(0,Math.min(100,s.cpu))/100)*h;
       return x.toFixed(1)+','+y.toFixed(1);
     }).join(' ');
-    sp.innerHTML=`<polyline points="${pts}" fill="none" stroke="#6EA8E8" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    sp.innerHTML=`<polyline points="${pts}" fill="none" stroke="#ff5a32" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
   }catch(e){}
 }
 
@@ -1776,13 +1962,13 @@ async function loadBackups(id){
     const list=await api('servers/'+id+'/backups');
     if(!list||list.length===0){row.innerHTML='<div class="empty">No backups found. Use Back up now to create one.</div>';return;}
     row.innerHTML=list.map(b=>`
-<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #24293026">
-  <span style="font-size:12px;color:#B4BAC3;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
-  <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.sizeText)}</span>
-  <span style="font-size:11px;color:#9299A4;white-space:nowrap">${esc(b.createdAt)}</span>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #1e1e2126">
+  <span style="font-size:12px;color:#b4b4ba;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.fileName)}">${esc(b.fileName)}</span>
+  <span style="font-size:11px;color:#8e8e96;white-space:nowrap">${esc(b.sizeText)}</span>
+  <span style="font-size:11px;color:#8e8e96;white-space:nowrap">${esc(b.createdAt)}</span>
   <button class="btn bo sm" onclick="restoreBackup('${id}','${esc(b.fileName)}')">Restore</button>
 </div>`).join('');
-  }catch(e){row.innerHTML='<div class="empty" style="color:#E5716B">Error loading backups</div>';}
+  }catch(e){row.innerHTML='<div class="empty" style="color:#ff7a75">Error loading backups</div>';}
 }
 async function restoreBackup(id,fileName){
   if(!confirm('Restore backup "'+fileName+'"? This will overwrite current server files.'))return;

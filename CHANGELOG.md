@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.14
+
+- RustDedicated CPU and memory are now shown on their own (share of the machine, cores used, working set and committed memory), separate from the whole machine and from HighPop itself. On the desktop Dashboard and the web dashboard.
+- Web dashboard: new Bans & mutes, Settings and Startup & info tabs; moderator and owner roles and Kick everyone in the player tools. Setting changes are saved to server.cfg and applied to a running server.
+- Headless host: the dashboard console, commands, player list, CPU chart and full log download now work; they were not connected before. Network speeds are no longer 1024 times too low.
+- New look to match api.roguegaming.com.au and plugins.roguegaming.com.au: near-black surfaces and an orange accent, desktop and web.
+- New HighPop logo, app icon and banner.
+- RogueRust: **Older versions** in Configure → Mods lists the published releases and installs a chosen one, with a downgrade warning. Each download is checked against the SHA-256 GitHub publishes, with the same staged install and rollback as a channel install.
+- Ferrite (Rust's .NET 11 server): a Unity/Ferrite switch in Configure → Mods, Carbon Ferrite installs (Windows and Linux, SHA-256 verified) and Oxide Ferrite pre-release installs (MD5, the only checksum Oxide publishes). Frameworks are detected per engine, the Rust branch list includes the new-engine branches, and plugins on a Ferrite server raise a warning.
+
 ## 1.5.13
 
 - Dashboard Console tab: a Command or Chat switch (Chat sends a server message with say and confirms it reached the game), quick buttons for Save world, Status, Server info, Ban list and Mute list, and Up/Down arrows to reuse earlier commands. Command replies show in the log.

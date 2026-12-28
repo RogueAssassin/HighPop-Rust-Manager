@@ -57,15 +57,28 @@
 
       <!-- Status -->
       <Border Classes="card" IsVisible="{Binding Mods.ModStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <TextBlock Text="{Binding Mods.ModStatusText}" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Mods.ModStatusText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Unity or Ferrite builds -->
+      <Border Classes="card" IsVisible="{Binding IsRust}">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="Server engine" Classes="title" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Mods.EngineOptions}" SelectedIndex="{Binding Mods.EngineIndex}" Width="220" />
+            <Button Content="Check latest Ferrite builds" Command="{Binding Mods.CheckFerriteBuildsCommand}"
+                    IsVisible="{Binding Mods.ShowFerrite}" />
+          </StackPanel>
+          <TextBlock Classes="note" Text="{Binding Mods.EngineNote}" />
+          <TextBlock Classes="note" Text="{Binding Mods.FerriteLatestText}" IsVisible="{Binding Mods.ShowFerrite}" />
+        </StackPanel>
       </Border>
 
       <!-- Oxide -->
       <Border Classes="card" IsVisible="{Binding HasModSupport}">
         <StackPanel Spacing="8">
           <TextBlock Text="Oxide / uMod" Classes="title" />
-          <TextBlock Classes="note"
-                     Text="Downloads and installs the latest Oxide framework into the server folder. Stop Rust first and do not combine Oxide with Carbon. Plugins go in oxide/plugins/." />
+          <TextBlock Classes="note" Text="{Binding Mods.OxideNote}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Install / Update Oxide" Command="{Binding Mods.InstallOxideCommand}"
                     IsEnabled="{Binding Mods.CanInstallOxide}" />
@@ -79,8 +92,7 @@
       <Border Classes="card" IsVisible="{Binding IsRust}">
         <StackPanel Spacing="8">
           <TextBlock Text="Carbon" Classes="title" />
-          <TextBlock Classes="note"
-                     Text="Installs the latest stable official Carbon release. Stop Rust first and do not combine Carbon with Oxide. Plugins and configuration are preserved on update. Carbon is not available on Linux yet." />
+          <TextBlock Classes="note" Text="{Binding Mods.CarbonNote}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Install / Update Carbon" Command="{Binding Mods.InstallCarbonCommand}"
                     IsEnabled="{Binding Mods.CanInstallCarbon}" />
@@ -106,7 +118,20 @@
             <ComboBox ItemsSource="{Binding Mods.RogueRustChannelOptions}"
                       SelectedItem="{Binding Mods.RogueRustChannel}"
                       IsEnabled="{Binding IsStopped}" Width="160" />
+            <TextBlock Text="Version" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Mods.RogueRustReleases}"
+                      SelectedItem="{Binding Mods.SelectedRogueRustRelease}"
+                      PlaceholderText="Latest on channel"
+                      IsVisible="{Binding Mods.HasRogueRustReleases}"
+                      IsEnabled="{Binding IsStopped}" Width="230" />
+            <Button Content="Older versions" Command="{Binding Mods.LoadRogueRustReleasesCommand}"
+                    IsVisible="{Binding !Mods.HasRogueRustReleases}" />
+            <Button Content="Use channel" Command="{Binding Mods.ClearRogueRustReleaseCommand}"
+                    IsVisible="{Binding Mods.HasRogueRustReleases}" />
           </StackPanel>
+          <TextBlock Text="{Binding Mods.RogueRustVersionWarning}" TextWrapping="Wrap" FontSize="12"
+                     Foreground="{DynamicResource AccentOrangeBrush}"
+                     IsVisible="{Binding Mods.RogueRustVersionWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="note"
                      Text="Stable is recommended for production. Every download is SHA-256 verified, and any failed update is rolled back." />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -143,7 +168,7 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" />
+                      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Docs" CommandParameter="{Binding}"

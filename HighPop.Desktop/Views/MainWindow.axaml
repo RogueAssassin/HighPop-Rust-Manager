@@ -129,7 +129,7 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1" Padding="8,6">
               <StackPanel Spacing="5">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" VerticalAlignment="Center">
+                  <TextBlock FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center">
                     <Run Text="{Binding BatchSelectedCount, Mode=OneWay}" /><Run Text=" selected" />
                   </TextBlock>
                   <Button FontSize="10" MinHeight="0" Height="22" Padding="6,0" Content="All"
@@ -158,14 +158,11 @@
                      Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:ServerViewModel">
-                  <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
                     <CheckBox IsChecked="{Binding IsBatchSelected}" VerticalAlignment="Center" Margin="0,0,6,0" MinWidth="0"
                               IsVisible="{ReflectionBinding $parent[ListBox].DataContext.BatchMode}" />
-                    <Border Grid.Column="1" Width="64" Height="24" CornerRadius="3" Margin="0,0,8,0"
-                            Background="{DynamicResource BgSurface2Brush}" ClipToBounds="True">
-                      <Image Source="{Binding GameImageUrl, Converter={x:Static conv:GameImageConverter.Instance}}" Stretch="Uniform" />
-                    </Border>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <Image Source="{Binding GameImageUrl, Converter={x:Static conv:GameImageConverter.Instance}}" Height="22" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2,0,5" RenderOptions.BitmapInterpolationMode="HighQuality" />
                       <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Text="{Binding ServerNumber}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center" />
@@ -173,7 +170,7 @@
                       </StackPanel>
                       <TextBlock Text="{Binding Plugin.GameName}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
-                    <Ellipse Grid.Column="3" Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding StatusColor}" />
+                    <Ellipse Grid.Column="2" Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding StatusColor}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -188,16 +185,13 @@
                        Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:RemoteServerViewModel">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Border Width="64" Height="24" CornerRadius="3" Margin="0,0,8,0"
-                              Background="{DynamicResource BgSurface2Brush}" ClipToBounds="True">
-                        <Image Source="{Binding GameImageUrl, Converter={x:Static conv:GameImageConverter.Instance}}" Stretch="Uniform" />
-                      </Border>
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel VerticalAlignment="Center">
+                        <Image Source="{Binding GameImageUrl, Converter={x:Static conv:GameImageConverter.Instance}}" Height="22" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2,0,5" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding MachineName}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" />
+                        <TextBlock Text="{Binding MachineName}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
                       </StackPanel>
-                      <Ellipse Grid.Column="2" Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding StatusColor}" />
+                      <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding StatusColor}" />
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
@@ -251,7 +245,7 @@
                         <TextBlock Text="{Binding Plugin.GameName}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                       </Border>
                       <Border Background="{DynamicResource BgSurface2Brush}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Plugin.Category}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" />
+                        <TextBlock Text="{Binding Plugin.Category}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
                       </Border>
                       <StackPanel Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRunning}">
                         <TextBlock Text="Uptime: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
@@ -315,7 +309,7 @@
                                      Foreground="{DynamicResource TextSecondaryBrush}" />
                         </StackPanel>
                         <ProgressBar Value="{Binding CpuPercent}" Maximum="100" Width="120" Height="4" MinHeight="4"
-                                     Foreground="{DynamicResource AccentBlueBrush}" />
+                                     Foreground="{DynamicResource AccentBrush}" />
                       </StackPanel>
                       <StackPanel>
                         <TextBlock Text="RAM" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
@@ -331,7 +325,7 @@
                         <TextBlock Text="Bandwidth ↓" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
                         <TextBlock Text="{Binding NetIn}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentGreenBrush}" />
                         <TextBlock Text="Bandwidth ↑" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding NetOut}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBlueBrush}" />
+                        <TextBlock Text="{Binding NetOut}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                       </StackPanel>
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Connections" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
@@ -352,7 +346,7 @@
                           BorderThickness="0,0,0,1" Padding="24,10" IsVisible="{Binding IsInstalling}">
                     <StackPanel Spacing="6">
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{Binding InstallProgressText}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" />
+                        <TextBlock Text="{Binding InstallProgressText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="{Binding InstallProgress, StringFormat={}{0}%}" FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                       </StackPanel>

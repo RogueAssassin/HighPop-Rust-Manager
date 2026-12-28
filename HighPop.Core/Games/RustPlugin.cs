@@ -670,7 +670,7 @@ public class RustPlugin : GamePluginBase, IWipePlugin
         return string.IsNullOrWhiteSpace(safe) ? "highpop" : safe;
     }
 
-    private static string GetIdentity(GameServer server)
+    public static string GetIdentity(GameServer server)
         => SafeIdentity(server.GameSpecificSettings.TryGetValue("identity", out var identity)
             ? identity
             : "highpop");

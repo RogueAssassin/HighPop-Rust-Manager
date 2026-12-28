@@ -39,7 +39,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Username}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding RoleLabel}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding RoleLabel}" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding StatusLabel}" FontSize="11" Opacity="0.65" VerticalAlignment="Center" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
@@ -81,7 +81,7 @@
             <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="4" Padding="10,5" Margin="0,0,0,2">
               <Grid ColumnDefinitions="140,100,140,*">
                 <TextBlock Text="{Binding TimestampText}" FontSize="11" FontFamily="Consolas,Menlo,monospace" Opacity="0.65" />
-                <TextBlock Grid.Column="1" Text="{Binding Username}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBlueBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding Username}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                 <TextBlock Grid.Column="2" Text="{Binding Action}" FontSize="11" Foreground="{DynamicResource AccentGreenBrush}" />
                 <TextBlock Grid.Column="3" Text="{Binding Detail}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" />
               </Grid>

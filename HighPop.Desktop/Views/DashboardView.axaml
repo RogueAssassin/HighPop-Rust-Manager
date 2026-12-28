@@ -16,6 +16,24 @@
   <ScrollViewer Padding="24">
     <StackPanel>
 
+      <TextBlock Text="Rust servers" Classes="section" />
+      <Border Classes="card" HorizontalAlignment="Left" Width="720" Padding="16,6" Margin="0,0,0,24">
+        <StackPanel>
+          <Grid Classes="row" ColumnDefinitions="160,*">
+            <TextBlock Text="RustDedicated CPU" Classes="name" />
+            <TextBlock Grid.Column="1" Classes="value" Text="{Binding RustCpu}" />
+          </Grid>
+          <Grid Classes="row" ColumnDefinitions="160,*">
+            <TextBlock Text="RustDedicated memory" Classes="name" />
+            <TextBlock Grid.Column="1" Classes="value" Text="{Binding RustMemory}" />
+          </Grid>
+          <Grid Classes="row" ColumnDefinitions="160,*">
+            <TextBlock Text="HighPop itself" Classes="name" />
+            <TextBlock Grid.Column="1" Classes="value" Text="{Binding HighPopUsage}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <TextBlock Text="This machine" Classes="section" />
       <TextBlock Classes="summary" Margin="0,-6,0,16">
         <Run Text="{Binding OnlineCount, Mode=OneWay}" /><Run Text=" of " /><Run Text="{Binding ServerCount, Mode=OneWay}" /><Run Text=" servers running" />

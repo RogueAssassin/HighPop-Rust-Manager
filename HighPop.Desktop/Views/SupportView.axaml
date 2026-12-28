@@ -44,7 +44,7 @@
         <StackPanel Spacing="8">
           <TextBlock Text="Local health and support bundle" FontSize="17" FontWeight="Bold" />
           <TextBlock x:Name="HealthSummaryText" Text="Loading health summary..." TextWrapping="Wrap"
-                     FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource AccentBlueBrush}" />
+                     FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource AccentBrush}" />
           <TextBlock TextWrapping="Wrap" Opacity="0.75"
                      Text="Export readiness timestamps, recent lifecycle operations, environment details and bounded recent logs. Passwords, API tokens, encrypted secrets and Discord webhooks are redacted." />
           <Button x:Name="ExportButton" Content="Export redacted support bundle" Click="Export_Click" HorizontalAlignment="Left" />
