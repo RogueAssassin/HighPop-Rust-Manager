@@ -39,7 +39,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" FontFamily="Consolas,Menlo,monospace" FontWeight="SemiBold" Foreground="{DynamicResource AccentBlueBrush}" />
+                  <TextBlock Text="{Binding Name}" FontFamily="Consolas,Menlo,monospace" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                   <Border Background="{DynamicResource BgSurface2Brush}" CornerRadius="3" Padding="6,2">
                     <TextBlock Text="{Binding Kind}" FontSize="10" Foreground="{DynamicResource AccentGreenBrush}" />
                   </Border>

@@ -46,7 +46,7 @@
                     IsVisible="{Binding DomainConnectCommand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <TextBlock Text="Players type in F1:" VerticalAlignment="Center" Opacity="0.75" />
           <TextBlock Text="{Binding DomainConnectCommand}" FontFamily="Consolas,Menlo,monospace"
-                     Foreground="{DynamicResource AccentBlueBrush}" VerticalAlignment="Center" />
+                     Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
           <Button Content="Copy" Command="{Binding CopyDomainConnectCommandCommand}" />
         </StackPanel>
       </StackPanel></Border>

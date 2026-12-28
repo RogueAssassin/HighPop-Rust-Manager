@@ -15,15 +15,15 @@
       <FluentTheme.Palettes>
         <!-- Matches Themes/Colors.axaml. -->
         <ColorPaletteResources x:Key="Dark"
-                               Accent="#6EA8E8"
-                               RegionColor="#111316"
-                               ErrorText="#E5716B"
-                               AltHigh="#111316" AltMedium="#111316" AltMediumHigh="#111316" AltMediumLow="#111316" AltLow="#111316"
-                               BaseHigh="#E8EAED" BaseMediumHigh="#D2D6DC" BaseMedium="#B4BAC3" BaseMediumLow="#7D848F" BaseLow="#313741"
-                               ChromeHigh="#404753" ChromeMedium="#242930" ChromeMediumLow="#1B1F24" ChromeLow="#16191D"
-                               ChromeAltLow="#B4BAC3" ChromeDisabledLow="#505762" ChromeDisabledHigh="#2E343D"
-                               ChromeBlackLow="#16191D" ChromeBlackMedium="#1B1F24" ChromeBlackHigh="#111316" ChromeBlackMediumLow="#1B1F24"
-                               ListLow="#242930" ListMedium="#2E343D" />
+                               Accent="#FF5A32"
+                               RegionColor="#0A0A0B"
+                               ErrorText="#FF7A75"
+                               AltHigh="#0A0A0B" AltMedium="#0A0A0B" AltMediumHigh="#0A0A0B" AltMediumLow="#0A0A0B" AltLow="#0A0A0B"
+                               BaseHigh="#F5F5F6" BaseMediumHigh="#DEDEE1" BaseMedium="#B4B4BA" BaseMediumLow="#7A7A82" BaseLow="#2A2A2E"
+                               ChromeHigh="#45454B" ChromeMedium="#1E1E21" ChromeMediumLow="#161618" ChromeLow="#101012"
+                               ChromeAltLow="#B4B4BA" ChromeDisabledLow="#56565D" ChromeDisabledHigh="#232326"
+                               ChromeBlackLow="#101012" ChromeBlackMedium="#161618" ChromeBlackHigh="#0A0A0B" ChromeBlackMediumLow="#161618"
+                               ListLow="#1E1E21" ListMedium="#232326" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://OxyPlot.Avalonia/Themes/Default.axaml" />

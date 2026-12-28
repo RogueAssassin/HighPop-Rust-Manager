@@ -57,7 +57,7 @@
 
       <!-- Status -->
       <Border Classes="card" IsVisible="{Binding Mods.ModStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-        <TextBlock Text="{Binding Mods.ModStatusText}" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Mods.ModStatusText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
       </Border>
 
       <!-- Oxide -->
@@ -143,7 +143,7 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" />
+                      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Docs" CommandParameter="{Binding}"

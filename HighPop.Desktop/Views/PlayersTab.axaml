@@ -59,7 +59,7 @@
           <Button Content="Allow whitelist" Margin="12,0,0,0" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.GrantWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
           <Button Content="Remove whitelist" VerticalAlignment="Bottom" ToolTip.Tip="Requires Carbon or Oxide and the Whitelist plugin" Command="{Binding Players.RevokeWhitelistCommand}" IsEnabled="{Binding Players.IsRunning}" />
         </WrapPanel>
-        <TextBlock Text="{Binding Players.ModerationStatus}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Players.ModerationStatus}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 
@@ -71,7 +71,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"><Run Text="{Binding OnlinePlayers.Count, Mode=OneWay}" /><Run Text=" players online" /></TextBlock>
               <TextBlock Text="  • updates every 15 s" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding PlayerQueryStatus}" FontSize="11" Margin="12,0,0,0" Foreground="{DynamicResource AccentBlueBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding PlayerQueryStatus}" FontSize="11" Margin="12,0,0,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -134,7 +134,7 @@
                            Text="Pick a player with the edit button on Playing now, or type a name or Steam64 ID in the Name or SteamID box above. Commands go through WebRCON, and Rust's reply shows here." />
                 <Border Background="{DynamicResource BgDeepBrush}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0"
                         IsVisible="{Binding Players.PlayerToolOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <TextBlock Classes="mono" Text="{Binding Players.PlayerToolOutput}" FontSize="12" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap" />
+                  <TextBlock Classes="mono" Text="{Binding Players.PlayerToolOutput}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
                 </Border>
               </StackPanel>
             </Border>
@@ -267,7 +267,7 @@
                 <TextBox MaxLength="256" ToolTip.Tip="Message every player in global chat (Rust say)" Text="{Binding BroadcastMessage}">
                   <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendBroadcastCommand}" /></TextBox.KeyBindings>
                 </TextBox>
-                <TextBlock Classes="sub" Text="{Binding BroadcastStatus}" Margin="0,4,0,0" Foreground="{DynamicResource AccentBlueBrush}" TextWrapping="Wrap"
+                <TextBlock Classes="sub" Text="{Binding BroadcastStatus}" Margin="0,4,0,0" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                            IsVisible="{Binding BroadcastStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <Button Grid.Column="1" Classes="primary" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding SendBroadcastCommand}" IsEnabled="{Binding Players.IsRunning}">
@@ -280,7 +280,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="svc:RconChatMessage">
                 <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,1">
-                  <Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="Consolas,Menlo,monospace" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=" " /><Run Text="{Binding ChannelText, Mode=OneWay}" FontSize="10" Foreground="{DynamicResource AccentVioletBrush}" /><Run Text=" " /><Run Text="{Binding Username, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBlueBrush}" /><Run Text=" " /><Run Text="{Binding Message, Mode=OneWay}" />
+                  <Run Text="{Binding TimeText, Mode=OneWay}" FontFamily="Consolas,Menlo,monospace" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=" " /><Run Text="{Binding ChannelText, Mode=OneWay}" FontSize="10" Foreground="{DynamicResource AccentVioletBrush}" /><Run Text=" " /><Run Text="{Binding Username, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" /><Run Text=" " /><Run Text="{Binding Message, Mode=OneWay}" />
                 </TextBlock>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -405,7 +405,7 @@
                 <DataTemplate x:DataType="vm:ServerViewModel+HourBar">
                   <StackPanel Width="24" Margin="1,0" VerticalAlignment="Bottom">
                     <Border Height="80" Background="Transparent">
-                      <Border VerticalAlignment="Bottom" Background="{DynamicResource AccentBlueBrush}" CornerRadius="2" ToolTip.Tip="{Binding Count}"
+                      <Border VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}" CornerRadius="2" ToolTip.Tip="{Binding Count}"
                               Height="{Binding HeightFraction, Converter={x:Static conv:FractionToHeightConverter.Instance}}" />
                     </Border>
                     <TextBlock Text="{Binding Label}" FontSize="8" HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />

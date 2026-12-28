@@ -22,14 +22,20 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
     [ObservableProperty] private int    _stoppedCount;
     [ObservableProperty] private string _networkIn  = "—";
     [ObservableProperty] private string _networkOut = "—";
+    [ObservableProperty] private string _rustCpu    = "No server running";
+    [ObservableProperty] private string _rustMemory = "—";
+    [ObservableProperty] private string _highPopUsage = "—";
+    private readonly PerformanceMonitorService? _processes;
 
     public double RamUsedGb  => Math.Round(RamUsedMb  / 1024.0, 1);
     public double RamTotalGb => Math.Round(RamTotalMb / 1024.0, 1);
 
     public DashboardViewModel(SystemMetricsService metrics, NetworkMonitorService network,
-        ObservableCollection<ServerViewModel> servers)
+        ObservableCollection<ServerViewModel> servers,
+        PerformanceMonitorService? processes = null)
     {
         _metrics = metrics;
+        _processes = processes;
         _network = network;
         _servers = servers;
 
@@ -61,6 +67,7 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
             RamTotalMb = _metrics.RamTotalMb;
             RamPercent = RamTotalMb > 0 ? Math.Round((double)RamUsedMb / RamTotalMb * 100.0, 1) : 0;
             Drives     = _metrics.Drives;
+            UpdateProcessUsage();
 
             OnPropertyChanged(nameof(RamUsedGb));
             OnPropertyChanged(nameof(RamTotalGb));
@@ -68,6 +75,20 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
             UpdateServerCounts();
         });
     }
+
+    private void UpdateProcessUsage()
+    {
+        if (_processes == null) return;
+        var rust = _processes.GetServerTotals();
+        var self = _processes.GetSelfTotals();
+        RustCpu = rust.Processes == 0
+            ? "No server running"
+            : $"{rust.CpuPercent:F1}% of this machine · {rust.CpuCores / 100:F2} cores";
+        RustMemory = rust.Processes == 0 ? "—" : $"{FormatMb(rust.MemoryMb)} in use · {FormatMb(rust.PrivateMb)} committed";
+        HighPopUsage = self.Processes == 0 ? "—" : $"{FormatMb(self.MemoryMb)} · {self.CpuPercent:F1}% CPU";
+    }
+
+    private static string FormatMb(long mb) => mb >= 1024 ? $"{mb / 1024.0:F2} GB" : $"{mb} MB";
 
     private void OnNetworkUpdated()
     {

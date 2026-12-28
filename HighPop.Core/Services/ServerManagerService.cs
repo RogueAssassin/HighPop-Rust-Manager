@@ -263,6 +263,12 @@ public class ServerManagerService
 
     public int RunningCount => _running.Count;
 
+    /// <summary>The RustDedicated process behind each running server, for resource monitoring.</summary>
+    public IReadOnlyList<(string ServerId, int Pid)> GetRunningProcessIds() => _running.Values
+        .Where(i => i.Process is { } p && !SafeHasExited(p))
+        .Select(i => (i.Server.Id, i.Process!.Id))
+        .ToList();
+
     public GameServer? GetServer(string serverId)
         => _running.TryGetValue(serverId, out var i) ? i.Server : null;
 
@@ -1085,6 +1091,39 @@ public class ServerManagerService
         await TrySendServerCommandAsync(inst.Server, inst, command, $"Sent '{command}'");
     }
 
+    /// <summary>The address WebRCON is reached on; a wildcard bind means this machine.</summary>
+    private static string RconHost(GameServer server) =>
+        string.IsNullOrWhiteSpace(server.ServerIp) || server.ServerIp is "0.0.0.0" or "::" or "[::]"
+            ? "127.0.0.1"
+            : server.ServerIp;
+
+    /// <summary>
+    /// Runs a command over WebRCON and returns Rust's reply without writing it to the console,
+    /// for status reads such as the player list, ban list or a ConVar's current value.
+    /// </summary>
+    public async Task<(bool Ok, string Reply)> QueryAsync(
+        string serverId, string command, CancellationToken cancellationToken = default)
+    {
+        if (!_running.TryGetValue(serverId, out var inst)) return (false, "The server is not running.");
+        var server = inst.Server;
+        if (!server.GameId.Equals("rust", StringComparison.OrdinalIgnoreCase)
+            || server.RconPort <= 0 || string.IsNullOrWhiteSpace(server.RconPassword))
+            return (false, "WebRCON is not configured for this server.");
+        try
+        {
+            var rcon = await inst.GetRconAsync(RconHost(server), server.RconPort, server.RconPassword, cancellationToken)
+                .ConfigureAwait(false);
+            if (rcon == null) return (false, inst.LastRconError);
+            var reply = await rcon.SendCommandAsync(command, TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+            return reply.StartsWith("[RCON]", StringComparison.Ordinal) ? (false, reply) : (true, reply);
+        }
+        catch (OperationCanceledException) { return (false, "WebRCON timed out."); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            return (false, ex.Message);
+        }
+    }
+
     public void SendCommand(string serverId, string command)
         => _ = SendCommandAsync(serverId, command);
 
@@ -1287,10 +1326,7 @@ public class ServerManagerService
             && server.RconPort > 0
             && !string.IsNullOrWhiteSpace(server.RconPassword))
         {
-            var host = string.IsNullOrWhiteSpace(server.ServerIp)
-                       || server.ServerIp is "0.0.0.0" or "::" or "[::]"
-                ? "127.0.0.1"
-                : server.ServerIp;
+            var host = RconHost(server);
             // One retry covers a shared channel that Rust closed since its last use.
             for (var attempt = 0; attempt < 2 && !cancellationToken.IsCancellationRequested; attempt++)
             {

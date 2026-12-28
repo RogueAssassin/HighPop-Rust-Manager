@@ -17,6 +17,8 @@ internal sealed class Host
     private readonly ConfigService _config;
     private readonly ServerManagerService _manager;
     private readonly List<GameServer> _servers = [];
+    private Timer? _perfSync;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<OnlinePlayer>> _players = new();
 
     public Host(ServiceProvider sp)
     {
@@ -43,6 +45,8 @@ internal sealed class Host
         _sp.GetRequiredService<ServerHealthService>().StartMonitoring();
         using var updates = new RustUpdateWatcher(_sp.GetRequiredService<RustUpdateService>(), () => _servers, Log);
         updates.Start();
+        using var polling = new CancellationTokenSource();
+        var players = PollPlayersAsync(polling.Token);
 
         using var quit = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; quit.Cancel(); };
@@ -50,9 +54,12 @@ internal sealed class Host
         try { await Task.Delay(Timeout.Infinite, quit.Token); }
         catch (OperationCanceledException) { }
 
+        polling.Cancel();
+        try { await players; } catch (Exception ex) { Log($"Player polling stopped: {ex.Message}"); }
         Log("Shutting down. Running servers keep running and are reattached next start.");
         try { _manager.DetachAllForManagerExit(); } catch (Exception ex) { Log($"Detach failed: {ex.Message}"); }
         try { _config.SaveServers(_servers); } catch (Exception ex) { Log($"Saving profiles failed: {ex.Message}"); }
+        _perfSync?.Dispose();
         _sp.GetRequiredService<WebApiService>().Stop();
         return 0;
     }
@@ -63,9 +70,48 @@ internal sealed class Host
         var metrics = _sp.GetRequiredService<SystemMetricsService>();
         var net = _sp.GetRequiredService<NetworkMonitorService>();
         api.Users = _sp.GetRequiredService<UserService>();
+        var perf = _sp.GetRequiredService<PerformanceMonitorService>();
+        api.Perf = perf;
+        var history = _sp.GetRequiredService<PerfHistoryService>();
+        api.GetPerfSamples = (id, minutes) =>
+        {
+            var cutoff = DateTime.Now.AddMinutes(-minutes);
+            return history.Get(id).Where(s => s.Time >= cutoff).Select(s => (s.Time, s.Cpu, s.MemMb));
+        };
+        _perfSync = new Timer(_ =>
+        {
+            perf.Sync(_manager.GetRunningProcessIds());
+            foreach (var (id, _) in _manager.GetRunningProcessIds())
+                if (perf.Get(id) is { Alive: true } m) history.Record(id, m.CurrentCpu, m.CurrentMemMb);
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        api.SendCmd = (id, cmd) => _manager.SendCommandAsync(id, cmd);
+        api.GetLog = (id, offset) =>
+        {
+            if (_manager.GetInstance(id) is not { } inst) return ([], [], offset);
+            var slice = inst.GetLogSnapshot().Skip(offset).ToList();
+            return (slice.Select(m => m.Text).ToList(), slice.Select(m => m.Type.ToString()).ToList(), offset + slice.Count);
+        };
+        api.GetFullLog = id => _manager.GetInstance(id)?.GetLogSnapshot().Select(m => $"[{m.FormattedTime}] {m.Text}") ?? [];
+        api.Query = (id, cmd) => _manager.QueryAsync(id, cmd);
+        api.SaveVariable = (id, name, value) =>
+        {
+            if (Find(id) is not { } s) return Task.FromResult<string?>("Server not found");
+            try
+            {
+                RustServerReport.StoreVariable(s, name, value);
+                _config.SaveServers(_servers);
+                RustPlugin.WriteManagedServerConfig(s);
+                return Task.FromResult<string?>(null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return Task.FromResult<string?>(ex.Message);
+            }
+        };
+        api.GetOnlinePlayers = id => _players.GetValueOrDefault(id) ?? [];
         api.GetServers = () => _servers.ToList();
         api.GetMetrics = () => metrics.Current;
-        api.GetNetwork = () => (net.CurrentBytesInPerSec / 1024.0, net.CurrentBytesOutPerSec / 1024.0);
+        api.GetNetwork = () => (net.CurrentBytesInPerSec, net.CurrentBytesOutPerSec);
         api.StartServer = id => Find(id) is { } s
             ? _manager.StartAsync(s, LifecycleInitiator.WebApi, "Web API start request") : Task.CompletedTask;
         api.StopServer = id => Find(id) is { } s
@@ -114,6 +160,30 @@ internal sealed class Host
                 }
                 catch (Exception ex) { Log($"{srv.DisplayName}: auto-start failed: {ex.Message}"); }
             }
+        }
+    }
+
+    /// <summary>Keeps the dashboard's player lists current; the desktop app does this in its own view models.</summary>
+    private async Task PollPlayersAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            foreach (var srv in _servers.ToList())
+            {
+                if (!_manager.IsServerReady(srv.Id))
+                {
+                    _players.TryRemove(srv.Id, out _);
+                    srv.CurrentPlayers = 0;
+                    continue;
+                }
+                var (ok, reply) = await _manager.QueryAsync(srv.Id, "playerlist", cancellationToken);
+                if (!ok || !PlayerParserService.TryParseRustPlayerList(reply, out var list)) continue;
+                _players[srv.Id] = list.ToList();
+                srv.CurrentPlayers = list.Count();
+                _manager.ReportPlayerSample(srv.Id);
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken); }
+            catch (OperationCanceledException) { break; }
         }
     }
 

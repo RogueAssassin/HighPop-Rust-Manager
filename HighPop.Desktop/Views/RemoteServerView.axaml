@@ -17,7 +17,7 @@
           <TextBlock Text="{Binding GameName}" FontSize="11" Opacity="0.8" />
         </Border>
         <Border Background="{DynamicResource BgSurface3Brush}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-          <TextBlock Text="{Binding MachineName}" FontSize="11" Foreground="{DynamicResource AccentBlueBrush}" />
+          <TextBlock Text="{Binding MachineName}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
         </Border>
       </StackPanel>
       <TextBlock Text="{Binding Status}" Opacity="0.75" />

@@ -12,7 +12,7 @@ public sealed class ConsoleTypeBrushConverter : IValueConverter
     private static readonly IBrush Input = new SolidColorBrush(Color.Parse("#4CB782"));
     private static readonly IBrush Warning = new SolidColorBrush(Color.Parse("#E0A93A"));
     private static readonly IBrush Error = new SolidColorBrush(Color.Parse("#E5716B"));
-    private static readonly IBrush System = new SolidColorBrush(Color.Parse("#6EA8E8"));
+    private static readonly IBrush System = new SolidColorBrush(Color.Parse("#6CB2FF"));
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is ConsoleMessageType type ? type.ToString() switch

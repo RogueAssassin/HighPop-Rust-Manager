@@ -18,6 +18,8 @@ internal static class HostServices
         s.AddSingleton<ServerManagerService>();
         s.AddSingleton<NotificationService>();
         s.AddSingleton<SystemMetricsService>();
+        s.AddSingleton<PerformanceMonitorService>();
+        s.AddSingleton<PerfHistoryService>();
         s.AddSingleton<UserService>();
         s.AddSingleton<WebApiService>();
         s.AddSingleton<ServerHealthService>();

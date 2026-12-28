@@ -95,7 +95,7 @@ Actions that need input open over the workspace, so you never lose your place.
 
 ### Web dashboard
 
-Turn on the Web API in **Settings** and open its address from any browser, including your gaming PC. Sign in with a HighPop user name and password or an access token. Servers are listed on the left; each one has Overview, Players, Console, Backups and Notes tabs, plus player moderation (kick, timed bans, mute, teleport, give items) for admins. The screenshots below use sample data.
+Turn on the Web API in **Settings** and open its address from any browser, including your gaming PC. Sign in with a HighPop user name and password or an access token. Servers are listed on the left; each one has Overview, Players, Console, Bans & mutes, Settings, Startup & info, Backups and Notes tabs, plus player moderation (kick, timed bans, mute, teleport, give items) for admins. The screenshots below use sample data.
 
 <table>
   <tr>
