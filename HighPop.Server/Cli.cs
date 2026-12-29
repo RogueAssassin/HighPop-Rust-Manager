@@ -14,7 +14,7 @@ internal static class Cli
         highpop-server run                       run the supervisor (use this from systemd)
         highpop-server setup [--port N]          enable the Web API and create a token
         highpop-server list                      show server profiles
-        highpop-server user list|add|passwd      manage dashboard sign-ins (add <name> --role admin|viewer)
+        highpop-server user list|add|passwd      manage dashboard sign-ins (add <name> --role admin|moderator|viewer)
         highpop-server add <name> [--path DIR] [--autostart]
                                                  create a Rust server profile
         highpop-server install <name|id>         install or update Rust with SteamCMD
@@ -99,14 +99,15 @@ internal static class Cli
         {
             case "list":
                 foreach (var u in all)
-                    Console.WriteLine($"{u.Username,-20} {u.RoleLabel,-7} {u.StatusLabel,-9} last sign-in: {u.LastLoginText}");
+                    Console.WriteLine($"{u.Username,-20} {u.RoleLabel,-13} {u.StatusLabel,-9} last sign-in: {u.LastLoginText}");
                 return 0;
             case "add":
             {
                 var name = args.Skip(2).FirstOrDefault(a => !a.StartsWith("--"))?.Trim();
-                if (string.IsNullOrEmpty(name)) { Console.Error.WriteLine("Usage: highpop-server user add <name> [--role admin|viewer] [--password TEXT]"); return 2; }
+                if (string.IsNullOrEmpty(name)) { Console.Error.WriteLine("Usage: highpop-server user add <name> [--role admin|moderator|viewer] [--password TEXT]"); return 2; }
                 if (all.Any(u => u.Username.Equals(name, StringComparison.OrdinalIgnoreCase))) { Console.Error.WriteLine($"User '{name}' already exists. Use: highpop-server user passwd {name}"); return 1; }
-                var role = (Option(args, "--role") ?? "viewer").Equals("admin", StringComparison.OrdinalIgnoreCase) ? UserRole.Admin : UserRole.Viewer;
+                var wanted = Option(args, "--role") ?? "viewer";
+                if (!Enum.TryParse<UserRole>(wanted, true, out var role) || !Enum.IsDefined(role)) { Console.Error.WriteLine("Role must be admin, moderator or viewer."); return 2; }
                 var password = Option(args, "--password") ?? ReadPassword();
                 if (!PasswordOk(password)) return 2;
                 users.CreateUser(name, password, role);
@@ -125,7 +126,7 @@ internal static class Cli
                 return 0;
             }
             default:
-                Console.Error.WriteLine("Usage: highpop-server user list | add <name> [--role admin|viewer] | passwd <name>");
+                Console.Error.WriteLine("Usage: highpop-server user list | add <name> [--role admin|moderator|viewer] | passwd <name>");
                 return 2;
         }
     }

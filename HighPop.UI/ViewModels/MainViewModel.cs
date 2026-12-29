@@ -1314,9 +1314,13 @@ public partial class MainViewModel : BaseViewModel
     private void ChangeUserRole(Services.WgsUser? user)
     {
         if (user == null) return;
-        var newRole = user.Role == Services.UserRole.Admin
-            ? Services.UserRole.Viewer
-            : Services.UserRole.Admin;
+        // Viewer -> Moderator -> Admin -> Viewer
+        var newRole = user.Role switch
+        {
+            Services.UserRole.Viewer => Services.UserRole.Moderator,
+            Services.UserRole.Moderator => Services.UserRole.Admin,
+            _ => Services.UserRole.Viewer,
+        };
         _users.ChangeRole(user.Id, newRole, "admin");
         RefreshUsers();
     }

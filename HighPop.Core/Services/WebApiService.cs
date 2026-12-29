@@ -273,7 +273,9 @@ public partial class WebApiService : IDisposable
 
         if (req.HttpMethod == "OPTIONS") { resp.StatusCode = 204; resp.Close(); return; }
 
-        var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "/";
+        // Collapse repeated slashes before anything reads the path. The routes below ignore empty
+        // segments, so "//api/..." once reached them without passing the sign-in check.
+        var path = "/" + string.Join('/', (req.Url?.AbsolutePath ?? "/").Split('/', StringSplitOptions.RemoveEmptyEntries));
 
         if (req.HttpMethod == "GET" && path == "/favicon.ico")
         {
@@ -421,14 +423,28 @@ public partial class WebApiService : IDisposable
                 await SendJson(resp, new { error = "Request body too large" });
                 return;
             }
-            // isApiToken → authedUser == null → full access (no Viewer restriction)
+            // isApiToken → authedUser == null → full access
         }
 
-        // Viewer role can't change server state (only applies to user-account logins)
-        bool isViewer = authedUser?.Role == UserRole.Viewer;
+        // The API token is full access; a signed-in account gets what its role allows.
+        var role = authedUser?.Role ?? UserRole.Admin;
+        var isAdmin = role == UserRole.Admin;
+        if (path.StartsWith("/api", StringComparison.Ordinal)
+            && !WebAccess.Allows(role, WebAccess.Required(req.HttpMethod, path)))
+        {
+            resp.StatusCode = 403;
+            await SendJson(resp, new { error = "Your account does not have access to this." });
+            return;
+        }
 
         try
         {
+            if (req.HttpMethod == "GET" && path == "/api/me")
+            {
+                await SendJson(resp, new { username = authedUser?.Username ?? "api token", role = role.ToString() });
+                return;
+            }
+
             if (req.HttpMethod == "GET" && path == "/api/servers")
             {
                 var servers = GetServers?.Invoke() ?? [];
@@ -450,8 +466,8 @@ public partial class WebApiService : IDisposable
                 var uptime  = GetUptime?.Invoke(sid);
                 var players = GetOnlinePlayers?.Invoke(sid)?.Select(p => new {
                     p.Name, p.SteamId, p.Ping, p.ConnectedSeconds, p.ConnectedText,
-                    Health = p.Health, Violation = p.ViolationLevel, FamilyShare = p.OwnerSteamId.Length > 0 && p.OwnerSteamId != p.SteamId,
-                    Address = isViewer ? "" : p.Address }) ?? [];
+                    Health = p.Health, Violation = p.ViolationLevel, FamilyShare = p.IsFamilyShared,
+                    Address = isAdmin ? p.Address : "" }) ?? [];
                 await SendJson(resp, new {
                     srv.Id, srv.DisplayName, srv.GameId, Status = srv.Status.ToString(),
                     srv.ServerPort, srv.MaxPlayers, srv.CurrentPlayers,
@@ -472,7 +488,8 @@ public partial class WebApiService : IDisposable
                 int.TryParse(req.QueryString["offset"], out var offset);
                 offset = Math.Max(0, offset);
                 var result = GetLog?.Invoke(serverId, offset) ?? (new List<string>(), new List<string>(), offset);
-                await SendJson(resp, new { lines = result.lines, types = result.types, nextOffset = result.nextOffset });
+                var shown = isAdmin ? result.lines : result.lines.Select(WebAccess.HideAddresses).ToList();
+                await SendJson(resp, new { lines = shown, types = result.types, nextOffset = result.nextOffset });
                 return;
             }
 
@@ -489,7 +506,7 @@ public partial class WebApiService : IDisposable
                 return;
             }
 
-            if (await HandleManagementAsync(req, resp, path, authedUser?.Username ?? "api", isViewer)) return;
+            if (await HandleManagementAsync(req, resp, path, authedUser?.Username ?? "api", isAdmin)) return;
 
             if (req.HttpMethod == "GET" && path == "/api/system")
             {
@@ -528,7 +545,6 @@ public partial class WebApiService : IDisposable
             if (req.HttpMethod == "POST" && backupParts.Length == 4
                 && backupParts[0] == "api" && backupParts[1] == "servers" && backupParts[3] == "restore")
             {
-                if (isViewer) { resp.StatusCode = 403; await SendJson(resp, new { error = "Forbidden" }); return; }
                 var serverId = backupParts[2];
                 using var reader2 = new System.IO.StreamReader(req.InputStream);
                 var body2 = await reader2.ReadToEndAsync();
@@ -557,7 +573,7 @@ public partial class WebApiService : IDisposable
             {
                 var serverId = dlParts[2];
                 var lines    = GetFullLog?.Invoke(serverId) ?? [];
-                var text     = string.Join("\n", lines);
+                var text     = string.Join("\n", isAdmin ? lines : lines.Select(WebAccess.HideAddresses));
                 var bytes    = System.Text.Encoding.UTF8.GetBytes(text);
                 resp.ContentType     = "text/plain; charset=utf-8";
                 resp.ContentLength64 = bytes.Length;
@@ -588,7 +604,6 @@ public partial class WebApiService : IDisposable
             if (req.HttpMethod == "POST" && stParts.Length == 4
                 && stParts[0] == "api" && stParts[1] == "scheduled-tasks" && stParts[3] == "run")
             {
-                if (isViewer) { resp.StatusCode = 403; await SendJson(resp, new { error = "Forbidden" }); return; }
                 var taskId = stParts[2];
                 var err    = RunScheduledTask != null ? await RunScheduledTask(taskId) : "Not available";
                 if (err != null) { resp.StatusCode = 400; await SendJson(resp, new { error = err }); return; }
@@ -602,7 +617,6 @@ public partial class WebApiService : IDisposable
             if (req.HttpMethod == "PATCH" && notesParts.Length == 4
                 && notesParts[0] == "api" && notesParts[1] == "servers" && notesParts[3] == "notes")
             {
-                if (isViewer) { resp.StatusCode = 403; await SendJson(resp, new { error = "Forbidden" }); return; }
                 var serverId = notesParts[2];
                 using var nr = new System.IO.StreamReader(req.InputStream);
                 var nbody    = await nr.ReadToEndAsync();
@@ -630,7 +644,6 @@ public partial class WebApiService : IDisposable
             if (req.HttpMethod == "POST" && playerParts.Length == 4
                 && playerParts[0] == "api" && playerParts[1] == "servers" && playerParts[3] == "player")
             {
-                if (isViewer) { resp.StatusCode = 403; await SendJson(resp, new { error = "Forbidden: Viewer role cannot moderate players" }); return; }
                 var serverId = playerParts[2];
                 var target = GetServers?.Invoke().FirstOrDefault(s => s.Id == serverId);
                 if (target == null) { resp.StatusCode = 404; await SendJson(resp, new { error = "Not found" }); return; }
@@ -656,6 +669,12 @@ public partial class WebApiService : IDisposable
                 var who   = RustModerationCommands.IsSteamId(sid) ? sid : pname;
                 string? cmd = null, err = null;
                 var summary = act;
+                if (!WebAccess.AllowsPlayerAction(role, act))
+                {
+                    resp.StatusCode = 403;
+                    await SendJson(resp, new { error = "Your account cannot do that to players." });
+                    return;
+                }
 
                 switch (act)
                 {
@@ -736,15 +755,6 @@ public partial class WebApiService : IDisposable
             {
                 var id     = parts[2];
                 var action = parts.Length >= 4 ? parts[3] : string.Empty;
-
-                // Viewers may not start, stop, back up or send commands
-                var writeActions = new[] { "start", "stop", "restart", "update", "cmd", "backup" };
-                if (isViewer && Array.IndexOf(writeActions, action) >= 0)
-                {
-                    resp.StatusCode = 403;
-                    await SendJson(resp, new { error = "Forbidden: Viewer role cannot modify server state" });
-                    return;
-                }
 
                 switch (action)
                 {
@@ -1117,6 +1127,7 @@ table.pl td.ac{text-align:right;white-space:nowrap}
 .flag{display:inline-block;font-size:10px;border-radius:2px;padding:1px 6px;margin-left:6px;border:1px solid #232326;color:#f0b340}
 .flag.bad{color:#ff7a75;border-color:#B4443F}
 .btn.sm{padding:3px 9px;font-size:11px}
+body[data-role="Viewer"] .mod,body[data-role="Viewer"] .adm,body[data-role="Moderator"] .adm{display:none!important}
 .pt-box{margin-top:16px;border:1px solid #1e1e21;border-radius:3px;background:#0a0a0b}
 .pt-box>summary{cursor:pointer;padding:10px 14px;font-size:13px;font-weight:600;list-style:none}
 .pt-box>summary::-webkit-details-marker{display:none}
@@ -1170,6 +1181,8 @@ table.pl td.ac{text-align:right;white-space:nowrap}
   <div class="hdr-right">
     <span id="refreshTxt"></span>
     <span class="badge" id="conBadge">Not signed in</span>
+    <span id="whoTxt"></span>
+    <button class="btn bo sm" id="logoutBtn" onclick="logout()" style="display:none">Log out</button>
   </div>
 </div>
 
@@ -1229,7 +1242,7 @@ table.pl td.ac{text-align:right;white-space:nowrap}
     </div>
 
     <!-- Scheduled tasks -->
-    <div class="sched-section" id="schedSection" style="display:none">
+    <div class="sched-section adm" id="schedSection" style="display:none">
       <div class="sec-hdr" style="margin-top:10px">
         <h2>Scheduled Tasks</h2>
       </div>
@@ -1295,11 +1308,24 @@ async function api(path,method,body){
   return r.json();
 }
 
+let ROLE='';
+async function loadMe(){
+  const me=await api('me');
+  ROLE=me.role;document.body.dataset.role=ROLE;
+  document.getElementById('whoTxt').textContent=me.username+' · '+(ROLE==='Admin'?'Administrator':ROLE);
+  document.getElementById('logoutBtn').style.display='';
+}
+function logout(){
+  localStorage.removeItem('highpop_token');localStorage.removeItem('wgs_token');
+  location.reload();
+}
+
 // ── Main refresh ─────────────────────────────────────────────────────────
 async function loadAll(){
   try{
+    if(!ROLE)await loadMe();
     const[sv,sys]=await Promise.all([api('servers'),api('system')]);
-    loadScheduled();
+    if(ROLE==='Admin')loadScheduled();
     document.getElementById('conBadge').textContent='Connected';
     document.getElementById('conBadge').className='badge ok';
     document.getElementById('authWrap').style.display='none';
@@ -1315,6 +1341,7 @@ async function loadAll(){
     if(e===401||e===429){
       // Rejected, not unreachable: go back to the sign-in screen and say why.
       if(refreshIv){clearInterval(refreshIv);refreshIv=null;}
+      ROLE='';document.getElementById('whoTxt').textContent='';document.getElementById('logoutBtn').style.display='none';
       document.getElementById('appWrap').style.display='none';
       document.getElementById('authWrap').style.display='';
       badge.textContent='Not signed in';badge.className='badge';
@@ -1411,7 +1438,7 @@ function selectServer(id){
   setTab(id,tabOf[id]||'overview');
 }
 
-const TABS=[['overview','Overview'],['players','Players'],['console','Console'],['lists','Bans &amp; mutes'],['settings','Settings'],['info','Startup &amp; info'],['backups','Backups'],['notes','Notes']];
+const TABS=[['overview','Overview'],['players','Players'],['console','Console','mod'],['lists','Bans &amp; mutes','mod'],['settings','Settings','adm'],['info','Startup &amp; info'],['backups','Backups','adm'],['notes','Notes']];
 function setTab(id,t){
   const prev=tabOf[id];
   tabOf[id]=t;
@@ -1440,7 +1467,7 @@ function upsertCard(s){
 <div class="d-head">
   <div class="dot" id="dot_${id}" style="margin-top:0"></div>
   <div class="d-title"><div class="srv-name">${esc(s.DisplayName)}</div><div class="srv-meta" id="meta_${id}"></div></div>
-  <div class="d-actions">
+  <div class="d-actions adm">
     <button class="btn bg" id="btn_start_${id}" onclick="act('${id}','start')">Start</button>
     <button class="btn br" id="btn_stop_${id}" onclick="act('${id}','stop')">Stop</button>
     <button class="btn bb" id="btn_restart_${id}" onclick="act('${id}','restart')">Restart</button>
@@ -1448,7 +1475,7 @@ function upsertCard(s){
     <button class="btn bo" onclick="act('${id}','backup')">Back up now</button>
   </div>
 </div>
-<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab${k==='overview'?' on':''}" data-tab="${k}" role="tab" onclick="setTab('${id}','${k}')">${l}</button>`).join('')}</div>
+<div class="tabs" role="tablist">${TABS.map(([k,l,need])=>`<button class="tab ${need||''}${k==='overview'?' on':''}" data-tab="${k}" role="tab" onclick="setTab('${id}','${k}')">${l}</button>`).join('')}</div>
 
 <div class="pane on" id="pane_overview_${id}">
   <div class="ov-grid">
@@ -1473,7 +1500,7 @@ function upsertCard(s){
   <div style="overflow-x:auto"><table class="pl"><thead><tr><th>Player</th><th>SteamID</th><th>Ping</th><th>Connected</th><th>Health</th><th></th></tr></thead><tbody id="plbody_${id}"></tbody></table></div>
   <div class="empty" id="plempty_${id}"></div>
 
-  <details class="pt-box" id="ptbox_${id}" open>
+  <details class="pt-box mod" id="ptbox_${id}" open>
     <summary>Player tools</summary>
     <div class="pt-inner">
       <div class="pt-sec">
@@ -1490,12 +1517,12 @@ function upsertCard(s){
           <button class="btn bo sm" onclick="ptool('${id}','mute')">Mute</button>
           <button class="btn bo sm" onclick="ptool('${id}','unmute')">Unmute</button>
           <button class="btn bo sm" onclick="ptool('${id}','teaminfo')">Team info</button>
-          <button class="btn bo sm" onclick="ptool('${id}','skipqueue')">Skip queue</button>
-          <button class="btn bo sm" onclick="ptool('${id}','unlockblueprints')">Unlock blueprints</button>
-          <button class="btn br sm" onclick="ptool('${id}','kill')">Kill</button>
-          <button class="btn br sm" onclick="ptool('${id}','clearinventory')">Clear inventory</button>
+          <button class="btn bo sm adm" onclick="ptool('${id}','skipqueue')">Skip queue</button>
+          <button class="btn bo sm adm" onclick="ptool('${id}','unlockblueprints')">Unlock blueprints</button>
+          <button class="btn br sm adm" onclick="ptool('${id}','kill')">Kill</button>
+          <button class="btn br sm adm" onclick="ptool('${id}','clearinventory')">Clear inventory</button>
         </div>
-        <div class="pt-row">
+        <div class="pt-row adm">
           <span class="hint">Server roles:</span>
           <button class="btn bo sm" onclick="ptool('${id}','moderator')">Make moderator</button>
           <button class="btn bo sm" onclick="ptool('${id}','removemoderator')">Remove moderator</button>
@@ -1505,7 +1532,7 @@ function upsertCard(s){
         <div class="hint">Commands go to the server over WebRCON and are recorded in the HighPop audit log. Bans need the 17-digit SteamID.</div>
       </div>
 
-      <div class="pt-sec">
+      <div class="pt-sec adm">
         <h4>Give items</h4>
         <div class="pt-grid">
           <div><label>Category</label><select id="gv_cat_${id}" onchange="fillItems('${id}')"></select></div>
@@ -1522,13 +1549,13 @@ function upsertCard(s){
       </div>
 
       <div class="pt-sec">
-        <h4>Teleport and messages</h4>
+        <h4><span class="adm">Teleport and </span>Messages</h4>
         <div class="pt-grid">
-          <div><label>Teleport target to (name or SteamID)</label><input id="tp_dest_${id}"></div>
+          <div class="adm"><label>Teleport target to (name or SteamID)</label><input id="tp_dest_${id}"></div>
           <div><label>Server message (say)</label><input id="msg_${id}" placeholder="Shown to everyone in chat"></div>
         </div>
         <div class="pt-row">
-          <button class="btn bo sm" onclick="ptool('${id}','teleport')">Teleport</button>
+          <button class="btn bo sm adm" onclick="ptool('${id}','teleport')">Teleport</button>
           <button class="btn bo sm" onclick="ptool('${id}','message')">Send message</button>
         </div>
       </div>
@@ -1538,7 +1565,7 @@ function upsertCard(s){
 
 <div class="pane con-pane" id="pane_console_${id}">
   <div class="log-box" id="log_${id}"></div>
-  <div class="quick-cmds">
+  <div class="quick-cmds adm">
     <span>Quick:</span>
     <button class="btn bo sm" onclick="quickCmd('${id}','server.save')" title="Save the world now">Save world</button>
     <button class="btn bo sm" onclick="quickCmd('${id}','status')" title="Connected players">Status</button>
@@ -1547,16 +1574,16 @@ function upsertCard(s){
     <button class="btn bo sm" onclick="quickCmd('${id}','mutelist')">Mute list</button>
   </div>
   <div class="con-row">
-    <select id="cm_${id}" onchange="conMode('${id}')" aria-label="Input mode"><option value="cmd">Command</option><option value="say">Chat</option></select>
-    <input id="c_${id}" placeholder="Console command…" autocomplete="off" onkeydown="conKey(event,'${id}')">
-    <button class="btn bb" onclick="sendCmd('${id}')">Send</button>
+    <select class="adm" id="cm_${id}" onchange="conMode('${id}')" aria-label="Input mode"><option value="cmd">Command</option><option value="say">Chat</option></select>
+    <input class="adm" id="c_${id}" placeholder="Console command…" autocomplete="off" onkeydown="conKey(event,'${id}')">
+    <button class="btn bb adm" onclick="sendCmd('${id}')">Send</button>
     <button class="btn bo" onclick="downloadLog('${id}')" title="Download the full console log">Download log</button>
   </div>
-  <div class="hint" id="chint_${id}">Runs a Rust console command. Replies show in the log above. Use Chat to speak to everyone in game.</div>
+  <div class="hint adm" id="chint_${id}">Runs a Rust console command. Replies show in the log above. Use Chat to speak to everyone in game.</div>
 </div>
 
 <div class="pane" id="pane_lists_${id}">
-  <div class="ptool-bar"><button class="btn bo" onclick="loadLists('${id}')">Refresh</button><button class="btn br" onclick="kickAll('${id}')">Kick everyone</button></div>
+  <div class="ptool-bar"><button class="btn bo" onclick="loadLists('${id}')">Refresh</button><button class="btn br adm" onclick="kickAll('${id}')">Kick everyone</button></div>
   <h4 class="sub-h">Banned players</h4><div id="bans_${id}"></div>
   <h4 class="sub-h">Muted players</h4><div id="mutes_${id}"></div>
 </div>
@@ -1570,7 +1597,7 @@ function upsertCard(s){
 <div class="pane" id="pane_notes_${id}">
   <div class="notes-area open">
     <textarea id="ntxt_${id}" placeholder="Server notes…" rows="6"></textarea>
-    <button class="notes-save" onclick="saveNotes('${id}')">Save notes</button>
+    <button class="notes-save adm" onclick="saveNotes('${id}')">Save notes</button>
   </div>
 </div>
 `;
@@ -1646,9 +1673,9 @@ function renderPlayers(id){
   <td>${esc(p.ConnectedText||'—')}</td>
   <td>${hp}</td>
   <td class="ac">
-    <button class="btn bo sm" onclick="pickPlayer('${id}','${esc(String(p.SteamId))}')">Tools</button>
-    <button class="btn bo sm" onclick="quickKick('${id}','${esc(String(p.SteamId))}')">Kick</button>
-    <button class="btn br sm" onclick="quickBan('${id}','${esc(String(p.SteamId))}')">Ban</button>
+    <button class="btn bo sm mod" onclick="pickPlayer('${id}','${esc(String(p.SteamId))}')">Tools</button>
+    <button class="btn bo sm mod" onclick="quickKick('${id}','${esc(String(p.SteamId))}')">Kick</button>
+    <button class="btn br sm mod" onclick="quickBan('${id}','${esc(String(p.SteamId))}')">Ban</button>
   </td></tr>`;}).join('');
 }
 function findPlayer(id,sid){return(playersCache[id]||[]).find(p=>String(p.SteamId)===sid);}
@@ -1978,6 +2005,8 @@ async function restoreBackup(id,fileName){
 
 // ── Actions ───────────────────────────────────────────────────────────────
 async function act(id,a){
+  const ask={stop:'Stop the server? Everyone online is disconnected.',restart:'Restart the server? Everyone online is disconnected.',update:'Update the server now?'}[a];
+  if(ask&&!confirm(ask))return;
   try{await api('servers/'+id+'/'+a,'POST');toast(a);setTimeout(loadAll,1500);}
   catch(e){toast('Error: '+e,true);}
 }

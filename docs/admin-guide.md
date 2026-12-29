@@ -115,7 +115,7 @@ files, so the install buttons stay off until the update has finished. The server
 
 Oxide's Ferrite builds are pre-releases, and their MD5 only catches a damaged download: trust rests on
 HTTPS to Oxide's own host. Plugins written for Unity may not load on Ferrite, so test each one.
-RogueRust can be installed on Ferrite with Carbon only, and HighPop cannot promise it loads there.
+HighPop does not install RogueRust on Ferrite: only its Unity build is published.
 Oxide's Ferrite archive replaces some of Rust's own files; validating the server with Steam restores them.
 
 ## RogueRust release channels
@@ -198,7 +198,13 @@ The dashboard lists your servers on the left; select one to open its **Overview*
 **Backups** and **Notes** tabs. **Players** shows who is online (ping, time connected, health, anti-hack and
 family-share flags) with **Kick**, **Ban** and **Tools** buttons, and a **Player tools** panel to unban by SteamID,
 mute, kill, clear an inventory, unlock blueprints, skip the queue, teleport, give items from the item list
-(to one player or everyone online) and send a server message. Viewer accounts can look but not change anything.
+(to one player or everyone online) and send a server message. Each account has one of three roles:
+
+| Role | Can |
+|---|---|
+| Viewer | See servers, performance, who is online, and startup details |
+| Moderator | Also read the console and ban lists (player IP addresses hidden), and kick, ban, unban, mute, unmute, message and check the team of players |
+| Administrator | Everything, including start and stop, console commands, settings, items and backups |
 Every player action is recorded in the audit log with the account that made it.
 
 The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.

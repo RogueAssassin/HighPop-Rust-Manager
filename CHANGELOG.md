@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.15
+
+- **Security:** an address with a doubled slash (`//api/...`) skipped the web dashboard's sign-in, giving full control to anyone who could reach its port. Fixed. Update if the dashboard is reachable by other machines.
+- Web dashboard roles: a new Moderator role between Viewer and Administrator. Viewers can no longer read the console or ban lists, where player IP addresses appear.
+- Web dashboard: a Log out button; Stop, Restart and Update now ask first.
+- Fixed every player showing as Family share, and an empty mute list showing as `[]`.
+- Fixed password sign-in taking 30 seconds and not being recorded in the audit log.
+
+- RogueRust is no longer installed on Ferrite servers: only its Unity build is published, and 1.5.14 put that build into Carbon Ferrite. If it did, delete `Oxide.Ext.RogueRust.dll` from `carbon/extensions`.
+
 ## 1.5.14
 
 - RustDedicated CPU and memory are now shown on their own (share of the machine, cores used, working set and committed memory), separate from the whole machine and from HighPop itself. On the desktop Dashboard and the web dashboard.

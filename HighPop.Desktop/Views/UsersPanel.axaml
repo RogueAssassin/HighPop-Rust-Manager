@@ -23,7 +23,7 @@
         <StackPanel Grid.Column="2" Spacing="4">
           <TextBlock Text="Role" FontSize="12" Opacity="0.7" />
           <ComboBox SelectedItem="{Binding NewUserRole}" HorizontalAlignment="Stretch">
-            <x:String>Admin</x:String>
+            <x:String>Admin</x:String><x:String>Moderator</x:String>
             <x:String>Viewer</x:String>
           </ComboBox>
         </StackPanel>

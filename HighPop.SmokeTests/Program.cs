@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.14", "application and release metadata report v1.5.14");
+Check(AppInfo.Version == "1.5.15", "application and release metadata report v1.5.15");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -488,8 +488,9 @@ using (var oxideArchiveBytes = new MemoryStream())
         Touch("preload/Carbon.Ferrite.dll");
         Check(ModManagerService.IsCarbonInstalled(root)
               && ModManagerService.GetDetectedFramework(root).EndsWith("Ferrite", StringComparison.Ordinal)
-              && ModManagerService.GetRogueRustInstallTargets(root) is [{ Framework: "Carbon" }],
-            "Carbon Ferrite is detected from its preloader");
+              && ModManagerService.GetRogueRustInstallTargets(root).Count == 0
+              && ModManagerService.RogueRustNoTargetMessage(root) == ModManagerService.RogueRustFerriteBlockedMessage,
+            "Carbon Ferrite is detected from its preloader, and RogueRust is not offered to it");
         Check(ModManagerService.FerritePluginWarning(root).Length == 0, "no plugin warning on an empty Ferrite server");
         Touch("carbon/plugins/Old.cs");
         Check(ModManagerService.FerritePluginWarning(root).Length > 0, "plugins on a Ferrite server raise a warning");
@@ -1912,6 +1913,25 @@ static int GetFreeTcpPort()
 }
 
 {
+    // Web roles: what each may request, which player actions, and what is hidden from the log.
+    bool May(UserRole role, string method, string path) => WebAccess.Allows(role, WebAccess.Required(method, path));
+    Check(May(UserRole.Viewer, "GET", "/api/servers/a") && May(UserRole.Viewer, "GET", "/api/me")
+          && !May(UserRole.Viewer, "GET", "/api/servers/a/log") && !May(UserRole.Viewer, "GET", "/api/servers/a/log/download")
+          && !May(UserRole.Viewer, "GET", "/api/servers/a/lists") && !May(UserRole.Viewer, "POST", "/api/servers/a/player"),
+        "a viewer can watch but not read the console or manage players");
+    Check(May(UserRole.Moderator, "GET", "/api/servers/a/log") && May(UserRole.Moderator, "POST", "/api/servers/a/player")
+          && new[] { "stop", "cmd", "settings", "restore", "backup", "update" }.All(a =>
+              !May(UserRole.Moderator, "POST", "/api/servers/a/" + a) && May(UserRole.Admin, "POST", "/api/servers/a/" + a))
+          && !May(UserRole.Moderator, "PATCH", "/api/servers/a/notes"),
+        "a moderator manages players but cannot control the server");
+    Check(WebAccess.AllowsPlayerAction(UserRole.Moderator, "ban") && !WebAccess.AllowsPlayerAction(UserRole.Moderator, "give")
+          && !WebAccess.AllowsPlayerAction(UserRole.Moderator, "owner") && !WebAccess.AllowsPlayerAction(UserRole.Viewer, "kick")
+          && WebAccess.AllowsPlayerAction(UserRole.Admin, "give"),
+        "moderator player actions exclude items and server roles");
+    Check(WebAccess.HideAddresses("joined from ip 150.228.1.2:39862 with") == "joined from ip [address hidden] with",
+        "player addresses are hidden from the console for non-administrators");
+}
+{
     // The Web API answers on this machine only unless network access is allowed.
     using var local = new WebApiService();
     var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); probe.Start();
@@ -1926,6 +1946,9 @@ static int GetFreeTcpPort()
               && viaLocalhost.StatusCode == System.Net.HttpStatusCode.Unauthorized
               && viaLoopback.StatusCode == System.Net.HttpStatusCode.Unauthorized,
             "Web API listens on this machine only by default and still enforces the token");
+        var doubled = await http.PostAsync($"http://127.0.0.1:{port}//api/servers/smoke/stop", new StringContent(""));
+        Console.WriteLine($"  doubled-slash request answered {(int)doubled.StatusCode}");
+        Check(!doubled.IsSuccessStatusCode, "a doubled slash cannot skip sign-in");
     }
     catch (Exception ex) { Check(false, "Web API default local binding: " + ex.Message); }
     finally { local.Stop(); }

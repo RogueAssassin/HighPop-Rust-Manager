@@ -134,9 +134,12 @@
                      IsVisible="{Binding Mods.RogueRustVersionWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="note"
                      Text="Stable is recommended for production. Every download is SHA-256 verified, and any failed update is rolled back." />
+          <TextBlock Text="{Binding Mods.RogueRustBlockedNote}" TextWrapping="Wrap" FontSize="12"
+                     Foreground="{DynamicResource AccentOrangeBrush}"
+                     IsVisible="{Binding Mods.IsRogueRustBlocked}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Install / Update RogueRust" Command="{Binding Mods.InstallRogueRustCommand}"
-                    IsEnabled="{Binding !Mods.ModBusy}" />
+                    IsEnabled="{Binding Mods.CanInstallRogueRust}" />
             <Button Content="Run diagnostics" Command="{Binding Mods.CheckRogueRustHealthCommand}" />
           </StackPanel>
         </StackPanel>

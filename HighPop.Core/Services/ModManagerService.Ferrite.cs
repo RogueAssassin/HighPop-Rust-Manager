@@ -179,8 +179,13 @@ public sealed partial class ModManagerService
             ? " Warning: this server has plugins that may have been written for Unity. Ferrite can fail to load them, so test each one."
             : string.Empty;
 
-    private static string RogueRustNoTargetMessage(string installPath) =>
+    /// <summary>The published RogueRust DLL is the Unity (net48) build; no Ferrite build has been released.</summary>
+    public const string RogueRustFerriteBlockedMessage =
+        "RogueRust has no published Ferrite build yet, so HighPop does not install it on a Ferrite server. " +
+        "If HighPop 1.5.14 installed it here, delete Oxide.Ext.RogueRust.dll from carbon/extensions.";
+
+    public static string RogueRustNoTargetMessage(string installPath) =>
         DetectEngine(installPath) == RustEngine.Ferrite
-            ? "On Ferrite, RogueRust can only be installed with Carbon."
-            : "Install Oxide/uMod or Carbon before installing the RogueRust extension.";
+            ? RogueRustFerriteBlockedMessage
+            : "RogueRust requires Oxide/uMod or Carbon. Install a mod framework first.";
 }

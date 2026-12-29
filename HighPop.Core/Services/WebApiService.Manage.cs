@@ -12,7 +12,7 @@ public partial class WebApiService
     public Func<string, string, string, Task<string?>>? SaveVariable { get; set; }
 
     private async Task<bool> HandleManagementAsync(
-        HttpListenerRequest req, HttpListenerResponse resp, string path, string actor, bool isViewer)
+        HttpListenerRequest req, HttpListenerResponse resp, string path, string actor, bool isAdmin)
     {
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 4 || parts[0] != "api" || parts[1] != "servers"
@@ -30,7 +30,7 @@ public partial class WebApiService
                 var (ok, reply) = await Query(id, "serverinfo");
                 if (ok && RustServerInfo.TryParse(reply, out var info)) live = info;
             }
-            await SendJson(resp, new { report = RustServerReport.Build(server, !isViewer), live });
+            await SendJson(resp, new { report = RustServerReport.Build(server, isAdmin), live });
             return true;
         }
 
@@ -67,7 +67,6 @@ public partial class WebApiService
 
         if (req.HttpMethod == "POST" && parts[3] == "settings")
         {
-            if (isViewer) { await Fail(resp, 403, "Forbidden"); return true; }
             string name, raw;
             try
             {
@@ -111,6 +110,7 @@ public partial class WebApiService
         if (Query == null) return new { error = "Not available", rows = Array.Empty<object>() };
         var (ok, reply) = await Query(serverId, command);
         if (!ok) return new { error = reply, rows = Array.Empty<object>() };
+        if (reply.Trim() == "[]") return new { error = (string?)null, rows = Array.Empty<object>() };
         var rows = reply.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Take(500)
             .Select(line => new { text = line, steamId = Regex.Match(line, "7656119\\d{10}").Value })
