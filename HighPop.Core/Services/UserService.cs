@@ -6,7 +6,8 @@ using Microsoft.Data.Sqlite;
 
 namespace HighPop.Services;
 
-public enum UserRole { Admin, Viewer }
+/// <summary>Stored by name. "Admin" keeps its name so existing accounts carry over.</summary>
+public enum UserRole { Admin, Viewer, Moderator }
 
 public class WgsUser
 {
@@ -17,7 +18,7 @@ public class WgsUser
     public bool      IsEnabled  { get; set; } = true;
     public DateTime? LastLogin  { get; set; }
 
-    public string RoleLabel    => Role == UserRole.Admin ? "Admin" : "Viewer";
+    public string RoleLabel    => Role == UserRole.Admin ? "Administrator" : Role.ToString();
     public string StatusLabel  => IsEnabled ? "Active" : "Disabled";
     public string LastLoginText => LastLogin.HasValue
         ? LastLogin.Value.ToString("dd.MM.yyyy HH:mm")
@@ -184,9 +185,10 @@ public class UserService
             cmd.CommandText = "SELECT id, username, role, token, is_enabled, password_hash, last_login FROM users WHERE username=$u AND is_enabled=1";
             cmd.Parameters.AddWithValue("$u", username);
             using var r = cmd.ExecuteReader();
-            if (!r.Read()) { WriteAudit(username, "login_fail", "bad password"); return false; }
+            // The reader locks the database, so close it before writing or the write waits 30 seconds and is lost.
+            if (!r.Read()) { r.Close(); WriteAudit(username, "login_fail", "bad password"); return false; }
             var hash = r.GetString(5);
-            if (!VerifyPassword(password, hash, out var needsRehash)) { WriteAudit(username, "login_fail", "bad password"); return false; }
+            if (!VerifyPassword(password, hash, out var needsRehash)) { r.Close(); WriteAudit(username, "login_fail", "bad password"); return false; }
             user = new WgsUser
             {
                 Id        = r.GetInt32(0),
@@ -196,6 +198,7 @@ public class UserService
                 IsEnabled = true,
                 LastLogin = r.IsDBNull(6) ? null : DateTime.Parse(r.GetString(6)),
             };
+            r.Close();
             RecordLogin(user.Id, user.Username, "password");
             if (needsRehash) UpgradeHash(user.Id, password);
             return true;

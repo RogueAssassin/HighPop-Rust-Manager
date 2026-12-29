@@ -453,8 +453,9 @@ public sealed partial class ModManagerService
     public static List<RogueRustInstallTarget> GetRogueRustInstallTargets(string installPath)
     {
         var targets = new List<RogueRustInstallTarget>();
-        // Where Oxide's Ferrite build loads extensions is not published, so only Carbon is targeted there.
-        if (GetInstalledOxideVersion(installPath) != null && DetectEngine(installPath) == RustEngine.Unity)
+        // Only the Unity build of RogueRust is published, so a Ferrite server has no target.
+        if (DetectEngine(installPath) == RustEngine.Ferrite) return targets;
+        if (GetInstalledOxideVersion(installPath) != null)
             targets.Add(new("Oxide/uMod", Path.Combine(installPath, "RustDedicated_Data", "Managed")));
         if (IsCarbonInstalled(installPath))
             targets.Add(new("Carbon", Path.Combine(installPath, "carbon", "extensions")));

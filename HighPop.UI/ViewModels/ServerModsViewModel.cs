@@ -118,6 +118,10 @@ public partial class ServerModsViewModel : BaseViewModel
 
     public bool HasRogueRustReleases => RogueRustReleases.Count > 0;
 
+    public bool IsRogueRustBlocked => InstalledEngine == RustEngine.Ferrite;
+    public bool CanInstallRogueRust => !ModBusy && !IsRogueRustBlocked;
+    public string RogueRustBlockedNote => ModManagerService.RogueRustFerriteBlockedMessage;
+
     public string RogueRustVersionWarning
     {
         get
@@ -156,6 +160,7 @@ public partial class ServerModsViewModel : BaseViewModel
     {
         OnPropertyChanged(nameof(CanInstallOxide));
         OnPropertyChanged(nameof(CanInstallCarbon));
+        OnPropertyChanged(nameof(CanInstallRogueRust));
         RaiseCatalogUpdateChanged();
     }
 
@@ -254,9 +259,7 @@ public partial class ServerModsViewModel : BaseViewModel
         }
         if (ModManagerService.GetRogueRustInstallTargets(Server.InstallPath).Count == 0)
         {
-            ModStatusText = ShowFerrite
-                ? "On Ferrite, RogueRust can only be installed with Carbon."
-                : "RogueRust requires Oxide/uMod or Carbon. Install a mod framework first.";
+            ModStatusText = ModManagerService.RogueRustNoTargetMessage(Server.InstallPath);
             return;
         }
 
@@ -542,5 +545,7 @@ public partial class ServerModsViewModel : BaseViewModel
     {
         OnPropertyChanged(nameof(CanInstallOxide));
         OnPropertyChanged(nameof(CanInstallCarbon));
+        OnPropertyChanged(nameof(CanInstallRogueRust));
+        OnPropertyChanged(nameof(IsRogueRustBlocked));
     }
 }
