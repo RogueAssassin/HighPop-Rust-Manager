@@ -207,7 +207,7 @@ mute, kill, clear an inventory, unlock blueprints, skip the queue, teleport, giv
 | Administrator | Everything, including start and stop, console commands, settings, items and backups |
 Every player action is recorded in the audit log with the account that made it.
 
-The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.
+The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Search the log or filter it to chat, kills, plugin messages or errors; this covers the last 500 lines. **Stop** and **Restart** ask how many minutes to warn players (0 acts at once); the countdown shows on the server page, where it can be cancelled. It is forgotten if HighPop itself closes. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.
 
 The top tiles show RustDedicated's CPU and memory (all running servers together) and HighPop's own use. **Cores used** is the useful CPU figure for Rust: a server whose main thread is saturated reads about 1.0. A server's **Overview** tab also shows its FPS and entity count, as Rust reports them.
 

@@ -186,6 +186,7 @@ public partial class WebApiService : IDisposable
 
     public void Stop()
     {
+        foreach (var id in _countdowns.Keys) DropCountdown(id);
         _cts?.Cancel();
         try { _listener?.Stop(); } catch { }
         try { _listener?.Close(); } catch { }
@@ -450,6 +451,7 @@ public partial class WebApiService : IDisposable
                 var servers = GetServers?.Invoke() ?? [];
                 await SendJson(resp, servers.Select(s => new {
                     s.Id, s.DisplayName, s.GameId, Status = s.Status.ToString(),
+                    Countdown = CountdownFor(s.Id),
                     s.ServerPort, s.MaxPlayers, s.CurrentPlayers,
                     Notes = s.Notes ?? "",
                     Usage = UsageFor(s.Id) }));
@@ -759,8 +761,34 @@ public partial class WebApiService : IDisposable
                 switch (action)
                 {
                     case "start":   await (StartServer?.Invoke(id) ?? Task.CompletedTask); break;
-                    case "stop":    await (StopServer?.Invoke(id)  ?? Task.CompletedTask); break;
-                    case "restart": await (RestartServer?.Invoke(id) ?? Task.CompletedTask); break;
+                    case "stop":
+                    case "restart":
+                        var warn = 0;
+                        using (var reader = new System.IO.StreamReader(req.InputStream))
+                        {
+                            var body = await reader.ReadToEndAsync();
+                            try
+                            {
+                                using var doc = JsonDocument.Parse(body.Length > 0 ? body : "{}");
+                                if (doc.RootElement.TryGetProperty("warnMinutes", out var w)) warn = w.GetInt32();
+                            }
+                            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+                            {
+                                resp.StatusCode = 400;
+                                await SendJson(resp, new { error = "warnMinutes must be a whole number." });
+                                return;
+                            }
+                        }
+                        if (warn > 0 && GetServers?.Invoke().FirstOrDefault(s => s.Id == id) is { Status: ServerStatus.Running } running)
+                            StartCountdown(running, action, warn);
+                        else
+                        {
+                            DropCountdown(id);
+                            var now = action == "stop" ? StopServer : RestartServer;
+                            await (now?.Invoke(id) ?? Task.CompletedTask);
+                        }
+                        break;
+                    case "cancel-countdown": await CancelCountdownAsync(id); break;
                     case "update":  await (UpdateServer?.Invoke(id) ?? Task.CompletedTask); break;
                     case "backup":  await (BackupServer?.Invoke(id) ?? Task.CompletedTask); break;
                     case "cmd":
@@ -1029,6 +1057,12 @@ body{font-family:Figtree,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;ba
 .log-toggle:hover{color:#f5f5f6}
 .log-box{display:none;background:#0a0a0b;border-top:1px solid #1e1e21;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5}
 .log-box.open{display:block}
+.con-filter{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.con-filter input{flex:1;min-width:160px;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:6px 9px;color:#f5f5f6;font-size:12px;color-scheme:dark}
+.con-filter .hint{margin:0}
+.chip{background:none;border:1px solid #232326;border-radius:3px;color:#8e8e96;padding:5px 10px;font-size:12px;cursor:pointer}
+.chip.on{color:#f5f5f6;border-color:#ff5a32}
+.countdown{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 18px;border-top:1px solid #1e1e21;color:#f0b340;font-size:13px}
 .log-line{color:#8e8e96;white-space:pre-wrap;word-break:break-all}
 .log-wait{color:#6b7380;font-style:italic}
 .log-line.System{color:#6cb2ff}
@@ -1474,6 +1508,7 @@ function upsertCard(s){
     <button class="btn bo" onclick="act('${id}','backup')">Back up now</button>
   </div>
 </div>
+<div class="countdown" id="cd_${id}" style="display:none"><span id="cdtxt_${id}" role="status"></span><button class="btn bo sm adm" onclick="act('${id}','cancel-countdown')">Cancel countdown</button></div>
 <div class="tabs" role="tablist">${TABS.map(([k,l,need])=>`<button class="tab ${need||''}${k==='overview'?' on':''}" data-tab="${k}" role="tab" onclick="setTab('${id}','${k}')">${l}</button>`).join('')}</div>
 
 <div class="pane on" id="pane_overview_${id}">
@@ -1565,6 +1600,11 @@ function upsertCard(s){
 </div>
 
 <div class="pane con-pane" id="pane_console_${id}">
+  <div class="con-filter">
+    <input type="search" id="lf_${id}" placeholder="Search the console…" aria-label="Search the console" oninput="filterLog('${id}')">
+    ${[['all','All'],['chat','Chat'],['kills','Kills'],['plugins','Plugins'],['errors','Errors']].map(([k,l])=>`<button class="chip${k==='all'?' on':''}" data-kind="${k}" onclick="pickKind('${id}','${k}')">${l}</button>`).join('')}
+    <span class="hint" id="lfn_${id}" role="status"></span>
+  </div>
   <div class="log-box" id="log_${id}"></div>
   <div class="quick-cmds adm">
     <span>Quick:</span>
@@ -1609,6 +1649,8 @@ function upsertCard(s){
   if(dot)dot.className='dot '+sc(s.Status);
   const meta=document.getElementById('meta_'+s.Id);
   if(meta)meta.textContent=s.GameId+' · '+statusLabel(s.Status);
+  countdowns[s.Id]=s.Countdown?{action:s.Countdown.Action,ends:Date.now()+s.Countdown.SecondsLeft*1000}:null;
+  renderCountdown(s.Id);
   const ovs=document.getElementById('ov_status_'+s.Id);
   if(ovs)ovs.textContent=statusLabel(s.Status);
   const btnStart=document.getElementById('btn_start_'+s.Id);
@@ -1975,6 +2017,32 @@ function openLog(id){
   }
   pollLog(id);
 }
+// Filters work on the lines the page holds (the last 500); Download log has the rest.
+const logKind={};
+const KINDS={
+  chat:t=>/^\[(Global|Team|Local|Clan|Cards|Chat|Team Chat)\]/i.test(t),
+  kills:t=>/was killed|killed by| died \(|DeathNotes/i.test(t),
+  plugins:t=>/^\[(?!(Global|Team|Local|Clan|Cards|Chat|Team Chat|HighPop|event)\])[^\]]+\]/i.test(t),
+  errors:(t,el)=>el.classList.contains('Error')||el.classList.contains('Warning')||/exception|\berror\b|\bfailed\b/i.test(t)
+};
+function filterLog(id){
+  const box=document.getElementById('log_'+id);
+  if(!box)return;
+  const q=document.getElementById('lf_'+id).value.trim().toLowerCase(),kind=KINDS[logKind[id]];
+  let shown=0,total=0;
+  box.querySelectorAll('.log-line:not(.log-wait)').forEach(el=>{
+    const t=el.textContent,ok=(!q||t.toLowerCase().includes(q))&&(!kind||kind(t,el));
+    el.style.display=ok?'':'none';
+    total++;if(ok)shown++;
+  });
+  setText('lfn_'+id,q||kind?shown+' of '+total+' lines':'');
+}
+function pickKind(id,k){
+  logKind[id]=k;
+  document.querySelectorAll('#pane_console_'+id+' .chip').forEach(b=>b.classList.toggle('on',b.dataset.kind===k));
+  filterLog(id);
+  const box=document.getElementById('log_'+id);box.scrollTop=box.scrollHeight;
+}
 async function pollLog(id){
   if(logBusy[id])return;
   clearTimeout(logTimer[id]);
@@ -1993,8 +2061,9 @@ async function pollLog(id){
         div.textContent=line;
         box.appendChild(div);
       });
+      while(box.children.length>500)box.removeChild(box.firstChild);
+      filterLog(id);
       if(atEnd||offset===0)box.scrollTop=box.scrollHeight;
-      while(box.children.length>400)box.removeChild(box.firstChild);
     }
     logOffsets[id]=r.nextOffset;
   }catch(e){}
@@ -2033,11 +2102,32 @@ async function restoreBackup(id,fileName){
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
-async function act(id,a){
-  const ask={stop:'Stop the server? Everyone online is disconnected.',restart:'Restart the server? Everyone online is disconnected.',update:'Update the server now?'}[a];
-  if(ask&&!confirm(ask))return;
-  try{await api('servers/'+id+'/'+a,'POST');toast(a);setTimeout(loadAll,1500);}
+const countdowns={};
+function renderCountdown(id){
+  const box=document.getElementById('cd_'+id),c=countdowns[id];
+  if(!box)return;
+  box.style.display=c?'':'none';
+  if(!c)return;
+  const left=Math.max(0,Math.round((c.ends-Date.now())/1000));
+  setText('cdtxt_'+id,(c.action==='stop'?'Shutting down':'Restarting')+' in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Players are being warned.');
+}
+setInterval(()=>Object.keys(countdowns).forEach(renderCountdown),1000);
+async function post(id,a,body,done){
+  try{await api('servers/'+id+'/'+a,'POST',body);toast(done);setTimeout(loadAll,800);}
   catch(e){toast('Error: '+e,true);}
+}
+function act(id,a){
+  if(a==='stop'||a==='restart'){
+    const name=a==='stop'?'Stop':'Restart';
+    askModal(name+' the server',[{label:'Warn players for how many minutes? (0 = right now, up to 30)',value:'5'}],name,([v])=>{
+      const warn=Number(v||0);
+      if(!Number.isInteger(warn)||warn<0){toast('Enter a whole number of minutes.',true);return;}
+      post(id,a,{warnMinutes:warn},warn?'Countdown started':a);
+    },true);
+    return;
+  }
+  if(a==='update'&&!confirm('Update the server now?'))return;
+  post(id,a,undefined,a==='cancel-countdown'?'Countdown cancelled':a);
 }
 const conHist={},conHistPos={};
 function conMode(id){
