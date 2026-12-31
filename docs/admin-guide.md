@@ -209,7 +209,7 @@ Every player action is recorded in the audit log with the account that made it.
 
 The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.
 
-The top tiles show RustDedicated's CPU and memory (all running servers together), HighPop's own use, and the whole machine. **Cores used** is the useful CPU figure for Rust: a server whose main thread is saturated reads about 1.0.
+The top tiles show RustDedicated's CPU and memory (all running servers together) and HighPop's own use. **Cores used** is the useful CPU figure for Rust: a server whose main thread is saturated reads about 1.0. A server's **Overview** tab also shows its FPS and entity count, as Rust reports them.
 
 **Bans & mutes** lists both and can lift them. **Settings** changes a short list of live ConVars (PvE, radiation, stability, chat, team size, idle kick, decay and others), saves them to server.cfg and applies them to a running server. **Startup & info** shows the map, ports, mods, server.cfg variables and, for admins, the launch command with the RCON password hidden.
 

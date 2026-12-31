@@ -1103,8 +1103,8 @@ body{font-family:Figtree,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;ba
 .d-title{flex:1;min-width:160px}
 .d-actions{display:flex;gap:6px;flex-wrap:wrap}
 .d-actions .btn{padding:6px 12px}
-.tabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid #1e1e21;border-bottom:1px solid #1e1e21;background:#0a0a0b;overflow-x:auto}
-.tab{background:none;border:none;border-bottom:2px solid transparent;color:#8e8e96;padding:10px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid #1e1e21;border-bottom:1px solid #1e1e21;background:#0a0a0b;flex-wrap:wrap}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:#8e8e96;padding:10px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 .tab:hover{color:#f5f5f6}
 .tab.on{color:#f5f5f6;border-bottom-color:#ff5a32}
 .pane{display:none;padding:16px 18px}
@@ -1220,7 +1220,6 @@ body[data-role="Viewer"] .mod,body[data-role="Viewer"] .adm,body[data-role="Mode
       <div class="sysc hl"><div class="lbl">RustDedicated CPU</div><div class="val" id="sRustCpu">—</div><div class="sub" id="sRustCpuSub"></div></div>
       <div class="sysc hl"><div class="lbl">RustDedicated memory</div><div class="val" id="sRustMem">—</div><div class="sub" id="sRustMemSub"></div></div>
       <div class="sysc"><div class="lbl">HighPop itself</div><div class="val" id="sHpMem">—</div><div class="sub" id="sHpSub"></div></div>
-      <div class="sysc"><div class="lbl">Whole machine</div><div class="val" id="sCpu">—</div><div class="sub"><span id="sMem">—</span> <span id="sMemSub"></span></div></div>
       <div class="sysc"><div class="lbl">Servers running</div><div class="val" id="sRun">—</div><div class="sub" id="sTotal"></div></div>
       <div class="sysc"><div class="lbl">Network</div><div class="val net">↓ <span id="sNetIn">—</span></div><div class="sub">↑ <span id="sNetOut">—</span></div></div>
     </div>
@@ -1367,9 +1366,6 @@ function renderSys(s,sv){
   setText('sRustMemSub',r&&r.Processes?fmtMb(r.PrivateMb)+' committed':'');
   setText('sHpMem',h&&h.Processes?fmtMb(h.MemoryMb):'—');
   setText('sHpSub',h&&h.Processes?h.CpuPercent.toFixed(1)+'% CPU':'');
-  setText('sCpu',s.CpuPercent!=null?s.CpuPercent.toFixed(1)+'% CPU':'—');
-  setText('sMem',s.MemUsedGb!=null?s.MemUsedGb.toFixed(1)+' GB':'—');
-  setText('sMemSub',s.MemTotalGb?'of '+s.MemTotalGb.toFixed(1)+' GB RAM':'');
   setText('sRun',run);
   setText('sTotal','of '+sv.length);
   setText('sNetIn',fmtNet(s.NetworkInKbs));
@@ -1451,6 +1447,7 @@ function setTab(id,t){
   if(t==='backups')loadBackups(id);
   if(t==='players'){fetchDetail(id);ensureItems();}
   if(t==='info')loadInfo(id);
+  if(t==='overview')fetchHealth(id);
   if(t==='settings')loadSettings(id);
   if(t==='lists')loadLists(id);
 }
@@ -1487,8 +1484,10 @@ function upsertCard(s){
     <div class="stat"><span id="up_${id}">—</span>Uptime</div>
     <div class="stat"><span id="ov_cpu_${id}">—</span>Rust CPU<small id="ov_cpusub_${id}"></small></div>
     <div class="stat"><span id="ov_mem_${id}">—</span>Rust memory<small id="ov_memsub_${id}"></small></div>
+    <div class="stat"><span id="ov_fps_${id}">—</span>Server FPS</div>
+    <div class="stat"><span id="ov_ent_${id}">—</span>Entities</div>
   </div>
-  <div class="stat" style="font-size:11px;color:#8e8e96;margin-bottom:4px">CPU, last 5 minutes</div>
+  <div class="stat" style="font-size:11px;color:#8e8e96;margin-bottom:4px" id="spark_lbl_${id}">CPU, last 5 minutes</div>
   <svg class="spark" id="spark_${id}" viewBox="0 0 100 28" preserveAspectRatio="none"></svg>
   <div class="empty" id="spark_none_${id}" style="display:none">Chart appears while the server is running.</div>
 </div>
@@ -1627,6 +1626,7 @@ function upsertCard(s){
     const upEl=document.getElementById('up_'+s.Id);if(upEl)upEl.textContent='—';
     playersCache[s.Id]=[];renderPlayers(s.Id);
     renderUsage(s.Id,null);
+    renderHealth(s.Id,null);
     if(_serverNotes[s.Id]==null&&s.Notes!=null){
       _serverNotes[s.Id]=s.Notes;
       const ntxt=document.getElementById('ntxt_'+s.Id);
@@ -1634,6 +1634,19 @@ function upsertCard(s){
     }
   }
   if(isNew&&s.Id===selId)setTab(s.Id,'overview');
+}
+
+// ── Server health (RCON serverinfo) ──────────────────────────────────────
+const healthBusy={};
+function renderHealth(id,l){
+  setText('ov_fps_'+id,l?l.Framerate:'—');
+  setText('ov_ent_'+id,l?l.EntityCount.toLocaleString('en'):'—');
+}
+async function fetchHealth(id){
+  if(healthBusy[id]||(tabOf[id]||'overview')!=='overview')return;
+  healthBusy[id]=true;
+  try{renderHealth(id,(await api('servers/'+id+'/health')).live);}catch(e){renderHealth(id,null);}
+  healthBusy[id]=false;
 }
 
 // ── Server detail (uptime + players) ─────────────────────────────────────
@@ -1932,9 +1945,12 @@ async function fetchPerf(id){
     if(!samples||samples.length<2){sp.style.display='none';return;}
     sp.style.display='block';
     const w=100,h=28,n=samples.length;
+    // Scale to the recent peak: a server using 5% of a big machine would otherwise draw a flat line.
+    const peak=Math.max(...samples.map(s=>s.cpu)),top=Math.min(100,Math.max(5,peak*1.25));
+    setText('spark_lbl_'+id,'CPU, last 5 minutes · peak '+peak.toFixed(1)+'%');
     const pts=samples.map((s,i)=>{
       const x=n>1?(i/(n-1))*w:0;
-      const y=h-(Math.max(0,Math.min(100,s.cpu))/100)*h;
+      const y=h-(Math.max(0,Math.min(top,s.cpu))/top)*h;
       return x.toFixed(1)+','+y.toFixed(1);
     }).join(' ');
     sp.innerHTML=`<polyline points="${pts}" fill="none" stroke="#ff5a32" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
