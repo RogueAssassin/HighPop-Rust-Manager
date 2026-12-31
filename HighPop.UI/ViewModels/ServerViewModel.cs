@@ -161,6 +161,11 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
     private ServerRustSettingsViewModel? _rustSettingsVm;
     public ServerRustSettingsViewModel RustSettings => _rustSettingsVm ??= new(this, _manager, _rustVariableLoadStatus);
 
+    // The RogueRust performance page, created on first use.
+    private ServerPerformanceViewModel? _performanceVm;
+    public ServerPerformanceViewModel Performance => _performanceVm ??= new(this);
+    internal RconService? Rcon => _rcon;
+
     // Monitoring charts. Created when the Charts page first needs them.
     private ServerMonitoringViewModel? _monitoringVm;
     public ServerMonitoringViewModel Monitoring => _monitoringVm ??= new(this, _perfHistory);

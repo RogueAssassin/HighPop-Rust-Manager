@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.19
+
+- Monitoring has a Performance page: server FPS, slowest frames, memory, entities, players, network traffic and time in plugin hooks, read over WebRCON from the RogueRust extension (`roguerust.metrics`).
+- The web dashboard has the same Performance tab.
+- Web Players tab: a player profile (SteamID, Steam link, ping, health, anti-hack level, sharing owner), staff notes shared with the desktop app, a list of noted and banned players, loadouts and blueprint reset. Web bans and unbans are now recorded in the staff records.
+- Refreshed every screenshot and added the Performance pages.
+- Advanced metadata to v1.5.19.
+
 ## 1.5.18
 
 - Web dashboard Stop and Restart can warn players in game first, for up to 30 minutes, with a visible countdown that can be cancelled.

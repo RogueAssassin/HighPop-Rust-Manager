@@ -23,11 +23,23 @@ public partial class WebApiService
     {
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 4 || parts[0] != "api" || parts[1] != "servers"
-            || parts[3] is not ("info" or "health" or "lists" or "settings")) return false;
+            || parts[3] is not ("info" or "health" or "lists" or "settings" or "records" or "metrics")) return false;
 
         var id = parts[2];
         var server = GetServers?.Invoke().FirstOrDefault(s => s.Id == id);
         if (server == null) { await Fail(resp, 404, "Not found"); return true; }
+
+        if (parts[3] == "records" && req.HttpMethod is "GET" or "POST")
+        {
+            await HandleRecordsAsync(req, resp, id, actor);
+            return true;
+        }
+
+        if (req.HttpMethod == "GET" && parts[3] == "metrics")
+        {
+            await HandleMetricsAsync(req, resp, server);
+            return true;
+        }
 
         // Server FPS and entity count for the Overview tab, without building the full report.
         if (req.HttpMethod == "GET" && parts[3] == "health")

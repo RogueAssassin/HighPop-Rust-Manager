@@ -384,6 +384,7 @@
                     <TabControl Classes="subtabs" SelectedIndex="{x:Static views:MainWindow.StartSub}">
                       <TabItem Header="{Binding Loc.TabInfo}"><views:InfoTab /></TabItem>
                       <TabItem Header="Charts"><views:ChartsTab /></TabItem>
+                      <TabItem Header="Performance" IsVisible="{Binding IsRust}"><views:PerformanceTab /></TabItem>
                       <TabItem Header="Action log"><views:ActionLogTab /></TabItem>
                     </TabControl>
                   </TabItem>

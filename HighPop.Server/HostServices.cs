@@ -26,6 +26,7 @@ internal static class HostServices
         s.AddSingleton<BackupService>();
         s.AddSingleton<ModManagerService>();
         s.AddSingleton<RustUpdateService>();
+        s.AddSingleton<RustModerationService>();
         return s.BuildServiceProvider();
     }
 }

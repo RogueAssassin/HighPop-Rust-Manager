@@ -33,8 +33,8 @@ internal static class WebAccess
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var onServer = parts.Length >= 4 && parts[0] == "api" && parts[1] == "servers";
         if (method == "GET")
-            return onServer && parts[3] is "log" or "lists" ? UserRole.Moderator : UserRole.Viewer;
-        return method == "POST" && onServer && parts.Length == 4 && parts[3] == "player"
+            return onServer && parts[3] is "log" or "lists" or "records" ? UserRole.Moderator : UserRole.Viewer;
+        return method == "POST" && onServer && parts.Length == 4 && parts[3] is "player" or "records"
             ? UserRole.Moderator
             : UserRole.Admin;
     }

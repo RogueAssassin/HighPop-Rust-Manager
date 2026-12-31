@@ -469,6 +469,7 @@ public partial class WebApiService : IDisposable
                 var players = GetOnlinePlayers?.Invoke(sid)?.Select(p => new {
                     p.Name, p.SteamId, p.Ping, p.ConnectedSeconds, p.ConnectedText,
                     Health = p.Health, Violation = p.ViolationLevel, FamilyShare = p.IsFamilyShared,
+                    Owner = p.IsFamilyShared ? p.OwnerSteamId : "",
                     Address = isAdmin ? p.Address : "" }) ?? [];
                 await SendJson(resp, new {
                     srv.Id, srv.DisplayName, srv.GameId, Status = srv.Status.ToString(),
@@ -670,6 +671,7 @@ public partial class WebApiService : IDisposable
                 var pname = RustModerationCommands.CleanQuoted(Str("name"));
                 var who   = RustModerationCommands.IsSteamId(sid) ? sid : pname;
                 string? cmd = null, err = null;
+                Action? record = null;   // kept in the staff records once the command is sent
                 var summary = act;
                 if (!WebAccess.AllowsPlayerAction(role, act))
                 {
@@ -686,12 +688,14 @@ public partial class WebApiService : IDisposable
                         break;
                     case "ban":
                         if (!RustModerationCommands.TryBuildBan(sid, pname, Str("reason"), Str("duration"), DateTime.UtcNow,
-                                out var banCmd, out _, out _, out var banErr)) { err = banErr; break; }
+                                out var banCmd, out var length, out var expires, out var banErr)) { err = banErr; break; }
                         cmd = banCmd;
+                        record = () => Moderation?.RecordBan(serverId, sid, pname, Str("reason"), length, expires);
                         break;
                     case "unban":
                         if (!RustModerationCommands.IsSteamId(sid)) { err = "A 17-digit Steam64 ID is required."; break; }
                         cmd = RustModerationCommands.Unban(sid);
+                        record = () => Moderation?.RecordUnban(serverId, sid, pname);
                         break;
                     case "mute":            err = TryAction(RustPlayerAction.Mute, who, out cmd); break;
                     case "unmute":          err = TryAction(RustPlayerAction.Unmute, who, out cmd); break;
@@ -699,6 +703,10 @@ public partial class WebApiService : IDisposable
                     case "clearinventory":  err = TryAction(RustPlayerAction.ClearInventory, who, out cmd); break;
                     case "unlockblueprints":err = TryAction(RustPlayerAction.UnlockBlueprints, who, out cmd); break;
                     case "teaminfo":        err = TryAction(RustPlayerAction.TeamInfo, who, out cmd); break;
+                    case "resetblueprints": err = TryAction(RustPlayerAction.ResetBlueprints, who, out cmd); break;
+                    case "loadout":
+                        if (!RustPlayerCommands.TryDeployLoadout(Str("loadout"), who, out var kitCmd, out var kitErr)) err = kitErr; else cmd = kitCmd;
+                        break;
                     case "give":
                         if (!RustPlayerCommands.TryGive(who, Str("shortName"), Int("amount", 1), Ulong("skin"), out var giveCmd, out var giveErr)) err = giveErr; else cmd = giveCmd;
                         break;
@@ -744,6 +752,7 @@ public partial class WebApiService : IDisposable
                 }
                 Users?.WriteAudit(authedUser?.Username ?? "api", "player_" + act, $"server={serverId} target={who} cmd={cmd}");
                 await (SendCmd?.Invoke(serverId, cmd) ?? Task.CompletedTask);
+                record?.Invoke();
                 // Role changes only survive a restart once Rust writes users.cfg.
                 if (act is "moderator" or "owner" or "removemoderator" or "removeowner")
                     await (SendCmd?.Invoke(serverId, "server.writecfg") ?? Task.CompletedTask);
@@ -1057,6 +1066,19 @@ body{font-family:Figtree,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;ba
 .log-toggle:hover{color:#f5f5f6}
 .log-box{display:none;background:#0a0a0b;border-top:1px solid #1e1e21;padding:10px 14px;max-height:200px;overflow-y:auto;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5}
 .log-box.open{display:block}
+.perf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:10px;margin-top:10px}
+.perf-card{background:#0a0a0b;border:1px solid #1e1e21;border-radius:3px;padding:10px 12px;min-width:0}
+.perf-card h5{font-size:12px;color:#f5f5f6;margin-bottom:4px}
+.perf-card svg{width:100%;height:110px;display:block;border-bottom:1px solid #232326}
+.perf-key{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-bottom:6px}
+.perf-axis{display:flex;justify-content:space-between;font-size:10px;color:#8e8e96;margin-top:2px}
+.profile{border:1px solid #232326;border-radius:3px;padding:12px;margin-top:12px}
+.pt-row input{background:#0a0a0b;border:1px solid #232326;border-radius:3px;color:#f5f5f6;font-size:12px;padding:5px 9px;color-scheme:dark}
+.prof-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.prof-line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px}
+.prof-line a{color:#6cb2ff}
+.profile textarea{width:100%;background:#0a0a0b;border:1px solid #232326;border-radius:3px;color:#f5f5f6;font:inherit;font-size:12px;padding:8px;margin:4px 0;color-scheme:dark}
+.rec{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1e1e21;font-size:12px;word-break:break-word}
 .con-filter{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .con-filter input{flex:1;min-width:160px;background:#0a0a0b;border:1px solid #232326;border-radius:3px;padding:6px 9px;color:#f5f5f6;font-size:12px;color-scheme:dark}
 .con-filter .hint{margin:0}
@@ -1470,7 +1492,7 @@ function selectServer(id){
   setTab(id,tabOf[id]||'overview');
 }
 
-const TABS=[['overview','Overview'],['players','Players'],['console','Console','mod'],['lists','Bans &amp; mutes','mod'],['settings','Settings','adm'],['info','Startup &amp; info'],['backups','Backups','adm'],['notes','Notes']];
+const TABS=[['overview','Overview'],['players','Players'],['console','Console','mod'],['lists','Bans &amp; mutes','mod'],['performance','Performance'],['settings','Settings','adm'],['info','Startup &amp; info'],['backups','Backups','adm'],['notes','Notes']];
 function setTab(id,t){
   const prev=tabOf[id];
   tabOf[id]=t;
@@ -1482,6 +1504,8 @@ function setTab(id,t){
   if(t==='players'){fetchDetail(id);ensureItems();}
   if(t==='info')loadInfo(id);
   if(t==='overview')fetchHealth(id);
+  if(t==='performance')pollPerf(id);
+  if(t==='players'&&ROLE!=='Viewer')loadRecords(id);
   if(t==='settings')loadSettings(id);
   if(t==='lists')loadLists(id);
 }
@@ -1535,6 +1559,16 @@ function upsertCard(s){
   </div>
   <div style="overflow-x:auto"><table class="pl"><thead><tr><th>Player</th><th>SteamID</th><th>Ping</th><th>Connected</th><th>Health</th><th></th></tr></thead><tbody id="plbody_${id}"></tbody></table></div>
   <div class="empty" id="plempty_${id}"></div>
+  <details class="pt-box mod"><summary>Noted and banned players</summary><div class="pt-inner" id="recs_${id}"></div></details>
+
+  <div class="profile mod" id="prof_${id}" style="display:none">
+    <div class="prof-head"><h4 id="prof_name_${id}"></h4><button class="btn bo sm" onclick="closeProfile('${id}')">Close</button></div>
+    <div class="prof-line"><code id="prof_sid_${id}"></code><button class="btn bo sm" onclick="copySid('${id}')">Copy SteamID</button><a id="prof_link_${id}" target="_blank" rel="noopener noreferrer">Steam profile</a></div>
+    <dl class="kv" id="prof_info_${id}"></dl>
+    <label class="hint" for="prof_note_${id}">Staff notes (also shown in the desktop app)</label>
+    <textarea id="prof_note_${id}" rows="3" maxlength="2000"></textarea>
+    <div class="pt-row"><button class="btn bb sm" onclick="saveNote('${id}')">Save note</button></div>
+  </div>
 
   <details class="pt-box mod" id="ptbox_${id}" open>
     <summary>Player tools</summary>
@@ -1564,6 +1598,12 @@ function upsertCard(s){
           <button class="btn bo sm" onclick="ptool('${id}','removemoderator')">Remove moderator</button>
           <button class="btn bo sm" onclick="ptool('${id}','owner')">Make owner</button>
           <button class="btn bo sm" onclick="ptool('${id}','removeowner')">Remove owner</button>
+        </div>
+        <div class="pt-row adm">
+          <input id="lo_${id}" placeholder="Loadout name" aria-label="Loadout name">
+          <button class="btn bo sm" onclick="ptool('${id}','loadout')">Give loadout</button>
+          <button class="btn bo sm" onclick="quickCmd('${id}','inventory.listloadouts');toast('Loadouts are listed in the Console tab')">List loadouts</button>
+          <button class="btn br sm" onclick="ptool('${id}','resetblueprints')">Reset blueprints</button>
         </div>
         <div class="hint">Commands go to the server over WebRCON and are recorded in the HighPop audit log. Bans need the 17-digit SteamID.</div>
       </div>
@@ -1597,6 +1637,18 @@ function upsertCard(s){
       </div>
     </div>
   </details>
+</div>
+
+<div class="pane" id="pane_performance_${id}">
+  <div class="ptool-bar">
+    <label class="hint" for="pr_${id}">Time range</label>
+    <select class="sortsel" id="pr_${id}" onchange="drawPerf('${id}')"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select>
+    <span class="hint" id="pstat_${id}" role="status">Waiting for the server.</span>
+  </div>
+  <div class="hint" id="psum_${id}"></div>
+  <div class="perf-grid" id="pgrid_${id}"></div>
+  <h4 class="sub-h" id="phead_${id}">Time in plugin hooks</h4>
+  <dl class="kv" id="pplug_${id}"></dl>
 </div>
 
 <div class="pane con-pane" id="pane_console_${id}">
@@ -1735,9 +1787,101 @@ function renderPlayers(id){
     <button class="btn br sm mod" onclick="quickBan('${id}','${esc(String(p.SteamId))}')">Ban</button>
   </td></tr>`;}).join('');
 }
+// ── Player profile and staff records ─────────────────────────────────────
+const records={},profileOf={};
+async function loadRecords(id){
+  try{records[id]=await api('servers/'+id+'/records');}catch(e){return;}
+  const box=document.getElementById('recs_'+id);
+  if(!box)return;
+  box.innerHTML=records[id].length?records[id].map(r=>`<div class="rec"><div><b>${esc(r.Name||r.SteamId)}</b> <span class="id">${esc(r.SteamId)}</span><div class="hint">${esc([r.Ban,r.BanReason,r.Notes].filter(x=>x).join(' · '))}</div></div><button class="btn bo sm" onclick="pickPlayer('${id}','${esc(r.SteamId)}')">Open</button></div>`).join(''):'<div class="empty">No notes or bans recorded yet.</div>';
+}
+function showProfile(id,sid){
+  const p=findPlayer(id,sid),r=(records[id]||[]).find(x=>x.SteamId===sid),box=document.getElementById('prof_'+id);
+  if(!box||!/^\d{17}$/.test(sid))return;
+  const changed=profileOf[id]?.sid!==sid;
+  profileOf[id]={sid,name:p?p.Name:(r?r.Name:'')};
+  box.style.display='';
+  setText('prof_name_'+id,profileOf[id].name||'Unknown player');
+  setText('prof_sid_'+id,sid);
+  document.getElementById('prof_link_'+id).href='https://steamcommunity.com/profiles/'+sid;
+  const rows=[['Status',p?'Online for '+p.ConnectedText:'Not online']];
+  if(p){
+    rows.push(['Ping',p.Ping>0?p.Ping+' ms':'—'],['Health',p.Health>=0?Math.round(p.Health):'—'],['Anti-hack level',p.Violation.toFixed(1)]);
+    if(p.Owner)rows.push(['Shared from',p.Owner]);
+    if(p.Address)rows.push(['IP address',p.Address]);
+  }
+  if(r&&r.Ban)rows.push(['Ban',r.Ban+(r.BanReason?': '+r.BanReason:'')]);
+  document.getElementById('prof_info_'+id).innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join('');
+  if(changed)document.getElementById('prof_note_'+id).value=r?r.Notes:'';
+}
+function closeProfile(id){profileOf[id]=null;document.getElementById('prof_'+id).style.display='none';}
+function copySid(id){
+  // The clipboard needs HTTPS or localhost; on a plain LAN address show the ID to copy by hand.
+  const sid=profileOf[id].sid;
+  if(navigator.clipboard)navigator.clipboard.writeText(sid).then(()=>toast('SteamID copied'),()=>prompt('SteamID',sid));
+  else prompt('SteamID',sid);
+}
+async function saveNote(id){
+  const t=profileOf[id];
+  try{
+    await api('servers/'+id+'/records','POST',{steamId:t.sid,name:t.name,notes:document.getElementById('prof_note_'+id).value});
+    toast('Note saved');loadRecords(id);
+  }catch(e){toast('Note not saved: '+e,true);}
+}
+
+// ── Performance (RogueRust samples) ──────────────────────────────────────
+const perfData={},perfBusy={},perfTimer={};
+async function pollPerf(id){
+  clearTimeout(perfTimer[id]);
+  if(tabOf[id]!=='performance'||selId!==id)return;
+  if(!perfBusy[id]&&!document.hidden){
+    perfBusy[id]=true;
+    try{
+      let h=perfData[id]||(perfData[id]={run:null,last:0,samples:[],plugins:[],seconds:0});
+      for(let i=0;i<15;i++){
+        const d=await api('servers/'+id+'/metrics?after='+h.last);
+        if(!d.available){setText('pstat_'+id,'No data. The server must be running with a RogueRust extension that has roguerust.metrics (4.4.96 or later).');break;}
+        if((h.run!==null&&d.run!==h.run)||d.latest<h.last){h=perfData[id]={run:d.run,last:0,samples:[],plugins:[],seconds:0};continue;}
+        h.run=d.run;h.plugins=d.plugins;h.seconds=d.pluginSeconds;
+        setText('pstat_'+id,'Live from the RogueRust extension.');
+        if(!d.samples.length){h.last=d.latest;break;}
+        h.samples=h.samples.concat(d.samples).slice(-3600);
+        h.last=d.samples[d.samples.length-1].n;
+        if(h.last>=d.latest)break;
+      }
+      drawPerf(id);
+    }catch(e){setText('pstat_'+id,'Could not reach HighPop.');}
+    perfBusy[id]=false;
+  }
+  perfTimer[id]=setTimeout(()=>pollPerf(id),3000);
+}
+// Two lines per chart. "shared" charts use one scale; the others scale each line to its own maximum.
+const CHARTS=[['Frames',['fps','Server FPS',''],['slow','Slowest frame',' ms'],false],['Memory',['managed','Managed',' MB'],['process','Process',' MB'],true],
+  ['World',['entities','Entities',''],['players','Players',''],false],['Network',['netIn','In',' KB/s'],['netOut','Out',' KB/s'],true]];
+function drawPerf(id){
+  const h=perfData[id],grid=document.getElementById('pgrid_'+id);
+  if(!h||!grid)return;
+  const since=Date.now()-document.getElementById('pr_'+id).value*60000,s=h.samples.filter(x=>x.t>=since);
+  const clock=t=>new Date(t).toLocaleTimeString('en-GB');
+  if(s.length<2){grid.innerHTML='<div class="empty">No samples in this range yet.</div>';setText('psum_'+id,'');}
+  else{
+    const last=s[s.length-1],start=s[0].t,span=Math.max(1,last.t-start);
+    setText('psum_'+id,'FPS '+Math.round(last.fps)+' (lowest '+Math.round(Math.min(...s.map(x=>x.fps)))+') · slowest frame '+Math.round(Math.max(...s.map(x=>x.slow)))+' ms · '+last.entities.toLocaleString('en')+' entities · '+last.players+' players');
+    grid.innerHTML=CHARTS.map(([title,a,b,shared])=>{
+      const top=k=>Math.max(1,...s.map(x=>x[k])),both=Math.max(top(a[0]),top(b[0]));
+      const line=(k,colour)=>`<polyline fill="none" stroke="${colour}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${s.map(x=>((x.t-start)/span*100).toFixed(2)+','+(40-x[k]/(shared?both:top(k))*38).toFixed(2)).join(' ')}"/>`;
+      const key=([k,label,unit],colour)=>`<span style="color:${colour}">${label} ${Math.round(last[k]).toLocaleString('en')}${unit} (max ${Math.round(top(k)).toLocaleString('en')})</span>`;
+      return `<div class="perf-card"><h5>${title}</h5><div class="perf-key">${key(a,'#3fb950')}${key(b,'#ffb020')}</div><svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="${title} chart">${line(a[0],'#3fb950')}${line(b[0],'#ffb020')}</svg><div class="perf-axis"><span>${clock(start)}</span><span>${clock(last.t)}</span></div></div>`;
+    }).join('');
+  }
+  setText('phead_'+id,'Time in plugin hooks'+(h.seconds?', last '+h.seconds+' seconds':''));
+  document.getElementById('pplug_'+id).innerHTML=h.plugins.length?h.plugins.map(p=>`<dt>${esc(p.name)}</dt><dd>${p.ms.toFixed(2)} ms</dd>`).join(''):'<dt>None reported</dt><dd></dd>';
+}
+
 function findPlayer(id,sid){return(playersCache[id]||[]).find(p=>String(p.SteamId)===sid);}
 function pickPlayer(id,sid){
   pickedOf[id]=sid;
+  showProfile(id,sid);
   const t=document.getElementById('pt_target_'+id);
   if(t)t.value=sid;
   renderPlayers(id);
@@ -1860,8 +2004,12 @@ function ptool(id,action){
   const tg=targetOf(id);
   const val=k=>(document.getElementById(k+'_'+id)?.value||'').trim();
   const needsPlayer=!['giveall','message'].includes(action);
+  if(action==='resetblueprints'&&!confirm('Reset every blueprint for '+(tg.name||tg.raw)+'? This cannot be undone.'))return;
+  if(action==='loadout'&&!val('lo')){toast('Enter a loadout name',true);return;}
   if(needsPlayer&&!tg.raw){toast('Choose a player first',true);return;}
   const base={action,steamId:tg.steamId,name:tg.name};
+  if(action==='resetblueprints'){sendPlayer(id,base,'Blueprints reset');return;}
+  if(action==='loadout'){sendPlayer(id,{...base,loadout:val('lo')},'Loadout sent');return;}
   const nm=tg.name||tg.raw;
   switch(action){
     case 'kick':sendPlayer(id,{...base,reason:val('pt_reason')},'Kicked '+nm);break;
