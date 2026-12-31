@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.16
+
+- Web dashboard console no longer stops updating after 500 lines. A request that never answers is given up after 20 seconds, and the page refreshes as soon as you return to its tab.
+
 ## 1.5.15
 
 - **Security:** an address with a doubled slash (`//api/...`) skipped the web dashboard's sign-in, giving full control to anyone who could reach its port. Fixed. Update if the dashboard is reachable by other machines.

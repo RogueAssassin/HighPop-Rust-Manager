@@ -88,8 +88,8 @@ internal sealed class Host
         api.GetLog = (id, offset) =>
         {
             if (_manager.GetInstance(id) is not { } inst) return ([], [], offset);
-            var slice = inst.GetLogSnapshot().Skip(offset).ToList();
-            return (slice.Select(m => m.Text).ToList(), slice.Select(m => m.Type.ToString()).ToList(), offset + slice.Count);
+            var (slice, next) = inst.GetLogSince(offset);
+            return (slice.Select(m => m.Text).ToList(), slice.Select(m => m.Type.ToString()).ToList(), next);
         };
         api.GetFullLog = id => _manager.GetInstance(id)?.GetLogSnapshot().Select(m => $"[{m.FormattedTime}] {m.Text}") ?? [];
         api.Query = (id, cmd) => _manager.QueryAsync(id, cmd);

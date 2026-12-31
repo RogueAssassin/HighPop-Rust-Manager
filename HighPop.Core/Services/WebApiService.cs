@@ -43,7 +43,7 @@ public partial class WebApiService : IDisposable
     public Func<SystemMetrics>?                             GetMetrics    { get; set; }
     public Func<(double inKbs, double outKbs)>?             GetNetwork    { get; set; }
     /// <summary>Returns log lines for a server starting at the given offset index.</summary>
-    public Func<string, int, (List<string> lines, List<string> types, int nextOffset)>? GetLog { get; set; }
+    public Func<string, long, (List<string> lines, List<string> types, long nextOffset)>? GetLog { get; set; }
     /// <summary>Returns uptime string for a running server, or null.</summary>
     public Func<string, string?>? GetUptime { get; set; }
     /// <summary>Returns online player list for a server (name, steamId, ping, connectedSeconds).</summary>
@@ -485,7 +485,7 @@ public partial class WebApiService : IDisposable
                 && logParts[0] == "api" && logParts[1] == "servers" && logParts[3] == "log")
             {
                 var serverId = logParts[2];
-                int.TryParse(req.QueryString["offset"], out var offset);
+                long.TryParse(req.QueryString["offset"], out var offset);
                 offset = Math.Max(0, offset);
                 var result = GetLog?.Invoke(serverId, offset) ?? (new List<string>(), new List<string>(), offset);
                 var shown = isAdmin ? result.lines : result.lines.Select(WebAccess.HideAddresses).ToList();
@@ -1301,6 +1301,8 @@ async function connect(){
 async function api(path,method,body){
   const r=await fetch('/api/'+path,{
     method:method||'GET',
+    // A read that never answers would stop the console's next poll, so give up on it.
+    signal:(method||'GET')==='GET'?AbortSignal.timeout(20000):undefined,
     headers:{'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json'},
     body:body?JSON.stringify(body):null
   });
@@ -1946,7 +1948,7 @@ function toggleLog(id){
   if(box.classList.contains('open')){box.classList.remove('open');logOpen[id]=false;}
   else{openLog(id);}
 }
-const logTimer={};
+const logTimer={},logBusy={};
 function openLog(id){
   const box=document.getElementById('log_'+id);
   if(!box)return;
@@ -1955,11 +1957,14 @@ function openLog(id){
   if(!box.children.length){
     const w=document.createElement('div');w.className='log-line log-wait';w.textContent='Waiting for console output…';box.appendChild(w);
   }
-  if(!logTimer[id])pollLog(id);
+  pollLog(id);
 }
 async function pollLog(id){
+  if(logBusy[id])return;
+  clearTimeout(logTimer[id]);
   const box=document.getElementById('log_'+id);
   if(!box||!box.classList.contains('open')){logTimer[id]=null;return;}
+  logBusy[id]=true;
   try{
     const offset=logOffsets[id]||0;
     const r=await api('servers/'+id+'/log?offset='+offset);
@@ -1977,8 +1982,16 @@ async function pollLog(id){
     }
     logOffsets[id]=r.nextOffset;
   }catch(e){}
+  finally{logBusy[id]=false;}
   logTimer[id]=setTimeout(()=>pollLog(id),2000);
 }
+
+// Browsers slow timers in hidden tabs, so refresh at once when this one is shown again.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!ROLE)return;
+  loadAll();
+  Object.keys(logOpen).forEach(id=>{if(logOpen[id])pollLog(id);});
+});
 
 // ── Backup list ───────────────────────────────────────────────────────────
 async function loadBackups(id){
