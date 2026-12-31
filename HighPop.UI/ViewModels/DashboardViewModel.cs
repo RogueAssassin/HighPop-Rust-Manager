@@ -12,10 +12,6 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
     private readonly NetworkMonitorService _network;
     private readonly ObservableCollection<ServerViewModel> _servers;
 
-    [ObservableProperty] private float  _cpuPercent;
-    [ObservableProperty] private long   _ramUsedMb;
-    [ObservableProperty] private long   _ramTotalMb;
-    [ObservableProperty] private double _ramPercent;
     [ObservableProperty] private IReadOnlyList<DriveStats> _drives = [];
     [ObservableProperty] private int    _serverCount;
     [ObservableProperty] private int    _onlineCount;
@@ -26,9 +22,6 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
     [ObservableProperty] private string _rustMemory = "—";
     [ObservableProperty] private string _highPopUsage = "—";
     private readonly PerformanceMonitorService? _processes;
-
-    public double RamUsedGb  => Math.Round(RamUsedMb  / 1024.0, 1);
-    public double RamTotalGb => Math.Round(RamTotalMb / 1024.0, 1);
 
     public DashboardViewModel(SystemMetricsService metrics, NetworkMonitorService network,
         ObservableCollection<ServerViewModel> servers,
@@ -62,16 +55,8 @@ public partial class DashboardViewModel : BaseViewModel, IDisposable // #2: IDis
     {
         UiDispatcher.Post(() =>
         {
-            CpuPercent = _metrics.CpuPercent;
-            RamUsedMb  = _metrics.RamUsedMb;
-            RamTotalMb = _metrics.RamTotalMb;
-            RamPercent = RamTotalMb > 0 ? Math.Round((double)RamUsedMb / RamTotalMb * 100.0, 1) : 0;
-            Drives     = _metrics.Drives;
+            Drives = _metrics.Drives;
             UpdateProcessUsage();
-
-            OnPropertyChanged(nameof(RamUsedGb));
-            OnPropertyChanged(nameof(RamTotalGb));
-
             UpdateServerCounts();
         });
     }

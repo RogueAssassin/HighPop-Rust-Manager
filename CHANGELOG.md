@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.17
+
+- Web dashboard Overview shows server FPS and entity count, and the CPU chart scales to the recent peak.
+- Web dashboard tabs wrap instead of scrolling, so none are cut off.
+- CPU and memory figures are for RustDedicated (and HighPop itself) only. The whole-machine CPU and RAM readings are gone from the web dashboard and the desktop Dashboard.
+
 ## 1.5.16
 
 - Web dashboard console no longer stops updating after 500 lines. A request that never answers is given up after 20 seconds, and the page refreshes as soon as you return to its tab.

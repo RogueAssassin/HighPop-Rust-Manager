@@ -42,20 +42,6 @@
       <!-- One panel of rows: name, reading, bar. Easier to compare than a wall of separate tiles. -->
       <Border Classes="card" HorizontalAlignment="Left" Width="720" Padding="16,6">
         <StackPanel>
-          <Grid Classes="row" ColumnDefinitions="120,200,*">
-            <TextBlock Text="CPU" Classes="name" />
-            <TextBlock Grid.Column="1" Classes="value" Text="{Binding CpuPercent, StringFormat={}{0:F1}%}" />
-            <ProgressBar Grid.Column="2" Value="{Binding CpuPercent}" Maximum="100"
-                         Foreground="{Binding CpuPercent, Converter={x:Static conv:PercentBrushConverter.Instance}}" />
-          </Grid>
-          <Grid Classes="row" ColumnDefinitions="120,200,*">
-            <TextBlock Text="Memory" Classes="name" />
-            <TextBlock Grid.Column="1" Classes="value">
-              <Run Text="{Binding RamUsedGb, StringFormat={}{0:F1}, Mode=OneWay}" /><Run Text=" of " /><Run Text="{Binding RamTotalGb, StringFormat={}{0:F1}, Mode=OneWay}" /><Run Text=" GB" />
-            </TextBlock>
-            <ProgressBar Grid.Column="2" Value="{Binding RamPercent}" Maximum="100"
-                         Foreground="{Binding RamPercent, Converter={x:Static conv:PercentBrushConverter.Instance}}" />
-          </Grid>
           <ItemsControl ItemsSource="{Binding Drives}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="svc:DriveStats">

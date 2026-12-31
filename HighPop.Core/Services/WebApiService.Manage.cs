@@ -11,26 +11,34 @@ public partial class WebApiService
     /// <summary>Saves one ConVar to a server's profile and server.cfg; returns an error or null.</summary>
     public Func<string, string, string, Task<string?>>? SaveVariable { get; set; }
 
+    private async Task<RustServerInfo?> ReadServerInfo(string id)
+    {
+        if (Query == null) return null;
+        var (ok, reply) = await Query(id, "serverinfo");
+        return ok && RustServerInfo.TryParse(reply, out var info) ? info : null;
+    }
+
     private async Task<bool> HandleManagementAsync(
         HttpListenerRequest req, HttpListenerResponse resp, string path, string actor, bool isAdmin)
     {
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 4 || parts[0] != "api" || parts[1] != "servers"
-            || parts[3] is not ("info" or "lists" or "settings")) return false;
+            || parts[3] is not ("info" or "health" or "lists" or "settings")) return false;
 
         var id = parts[2];
         var server = GetServers?.Invoke().FirstOrDefault(s => s.Id == id);
         if (server == null) { await Fail(resp, 404, "Not found"); return true; }
 
+        // Server FPS and entity count for the Overview tab, without building the full report.
+        if (req.HttpMethod == "GET" && parts[3] == "health")
+        {
+            await SendJson(resp, new { live = await ReadServerInfo(id) });
+            return true;
+        }
+
         if (req.HttpMethod == "GET" && parts[3] == "info")
         {
-            object? live = null;
-            if (Query != null)
-            {
-                var (ok, reply) = await Query(id, "serverinfo");
-                if (ok && RustServerInfo.TryParse(reply, out var info)) live = info;
-            }
-            await SendJson(resp, new { report = RustServerReport.Build(server, isAdmin), live });
+            await SendJson(resp, new { report = RustServerReport.Build(server, isAdmin), live = await ReadServerInfo(id) });
             return true;
         }
 

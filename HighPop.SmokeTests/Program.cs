@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.16", "application and release metadata report v1.5.16");
+Check(AppInfo.Version == "1.5.17", "application and release metadata report v1.5.17");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1961,6 +1961,11 @@ static int GetFreeTcpPort()
         var doubled = await http.PostAsync($"http://127.0.0.1:{port}//api/servers/smoke/stop", new StringContent(""));
         Console.WriteLine($"  doubled-slash request answered {(int)doubled.StatusCode}");
         Check(!doubled.IsSuccessStatusCode, "a doubled slash cannot skip sign-in");
+        local.GetServers = () => [new HighPop.Models.GameServer { Id = "smoke" }];
+        local.Query = (_, _) => Task.FromResult((true, "{\"Players\":1,\"MaxPlayers\":100,\"Framerate\":59,\"EntityCount\":128059}"));
+        http.DefaultRequestHeaders.Authorization = new("Bearer", "smoke-token");
+        var health = await http.GetStringAsync($"http://127.0.0.1:{port}/api/servers/smoke/health");
+        Check(health.Contains("59") && health.Contains("128059"), "the Overview tab can read server FPS and entity count: " + health);
     }
     catch (Exception ex) { Check(false, "Web API default local binding: " + ex.Message); }
     finally { local.Stop(); }
