@@ -38,6 +38,13 @@ URL-decodes it. Spaces, double quotes, backticks, `# % / < > ? [ \ ] ^ { | }` an
 path, so HighPop reports such passwords as unusable instead of retrying them. Passwords that HighPop
 generates are hexadecimal and always work.
 
+## Performance page
+
+**Monitoring → Performance** graphs a Rust server's FPS, slowest frame, memory, entities, players, network
+traffic and the ten plugins spending the most time in hooks. It reads them over WebRCON with
+`roguerust.metrics`, so it needs a RogueRust extension of version 4.4.96 or later. The server is only asked
+while the page is open, and the extension keeps the last hour. The web dashboard has the same tab.
+
 ## Rust command reference
 
 The per-server **Reference** page (Console group) loads the current command and ConVar metadata from
@@ -210,6 +217,8 @@ Every player action is recorded in the audit log with the account that made it.
 The **Console** tab shows the live log and runs any Rust console command. Switch the input to **Chat** to send a server message to everyone in game; HighPop reports whether Rust delivered it. Search the log or filter it to chat, kills, plugin messages or errors; this covers the last 500 lines. **Stop** and **Restart** ask how many minutes to warn players (0 acts at once); the countdown shows on the server page, where it can be cancelled. It is forgotten if HighPop itself closes. Quick buttons run Save world, Status, Server info, Ban list and Mute list, and the Up and Down keys recall earlier commands. Replies appear in the log.
 
 The top tiles show RustDedicated's CPU and memory (all running servers together) and HighPop's own use. **Cores used** is the useful CPU figure for Rust: a server whose main thread is saturated reads about 1.0. A server's **Overview** tab also shows its FPS and entity count, as Rust reports them.
+
+On the **Players** tab, **Tools** opens a profile with the player's details and staff notes, and **Noted and banned players** reaches people who are offline. Notes need a moderator or administrator; loadouts and blueprint reset need an administrator.
 
 **Bans & mutes** lists both and can lift them. **Settings** changes a short list of live ConVars (PvE, radiation, stability, chat, team size, idle kick, decay and others), saves them to server.cfg and applies them to a running server. **Startup & info** shows the map, ports, mods, server.cfg variables and, for admins, the launch command with the RCON password hidden.
 

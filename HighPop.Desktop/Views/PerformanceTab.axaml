@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HighPop.ViewModels"
+             xmlns:svc="using:HighPop.Services"
+             xmlns:oxy="clr-namespace:OxyPlot.Avalonia;assembly=OxyPlot.Avalonia"
+             x:Class="HighPop.Desktop.Views.PerformanceTab"
+             x:DataType="vm:ServerViewModel">
+  <!-- The plots are bound in code-behind so a PlotModel is released when the tab goes off screen. -->
+  <Grid RowDefinitions="Auto,*" Background="{DynamicResource BgDeepBrush}">
+    <Border Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,8">
+      <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="Auto,Auto,*">
+          <TextBlock Text="Time range (minutes):" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding Performance.RangeOptions}" SelectedItem="{Binding Performance.RangeMinutes}" Width="100" />
+          <TextBlock Grid.Column="2" Text="{Binding Performance.Status}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                     FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="16,0,0,0" />
+        </Grid>
+        <TextBlock Text="{Binding Performance.Summary}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,260">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="*,*" Margin="8">
+        <oxy:PlotView x:Name="FrameView" Background="Transparent" />
+        <oxy:PlotView x:Name="MemoryView" Grid.Column="1" Background="Transparent" />
+        <oxy:PlotView x:Name="WorldView" Grid.Row="1" Background="Transparent" />
+        <oxy:PlotView x:Name="NetworkView" Grid.Row="1" Grid.Column="1" Background="Transparent" />
+      </Grid>
+      <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="12">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Text="{Binding Performance.PluginHeading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Performance.Plugins}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="svc:RogueRustPluginTime">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding Milliseconds, StringFormat='{}{0:F2} ms'}" FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

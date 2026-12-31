@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.18", "application and release metadata report v1.5.18");
+Check(AppInfo.Version == "1.5.19", "application and release metadata report v1.5.19");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -27,6 +27,9 @@ Check(AppInfo.Version == "1.5.18", "application and release metadata report v1.5
           && !UserService.VerifyPassword("bad", fresh, out _),
         "new password hashes use 600000 iterations and verify");
 }
+Check(HighPop.Services.RogueRustMetrics.TryParse("{\"RogueRustMetrics\":1,\"Latest\":7,\"Samples\":[[7,1798761600,60,16.6,42,900,6000,3,120000,5,9,0,1,12.5,80]],\"PluginSeconds\":10,\"Plugins\":[[\"Kits\",1.5]]}", out var perf)
+      && perf.Latest == 7 && perf.Samples[0].Entities == 120000 && perf.Samples[0].NetworkOutKbps == 80 && perf.Plugins[0].Name == "Kits"
+      && !HighPop.Services.RogueRustMetrics.TryParse("Command 'roguerust.metrics' not found", out _), "RogueRust performance replies are read");
 Check(UpdateCheckerService.IsNewerVersion("v1.0.18", "1.0.17")
       && UpdateCheckerService.IsNewerVersion("1.1.0", "1.0.18")
       && !UpdateCheckerService.IsNewerVersion("v1.0.18", "1.0.18")
@@ -1929,7 +1932,9 @@ static int GetFreeTcpPort()
     bool May(UserRole role, string method, string path) => WebAccess.Allows(role, WebAccess.Required(method, path));
     Check(May(UserRole.Viewer, "GET", "/api/servers/a") && May(UserRole.Viewer, "GET", "/api/me")
           && !May(UserRole.Viewer, "GET", "/api/servers/a/log") && !May(UserRole.Viewer, "GET", "/api/servers/a/log/download")
-          && !May(UserRole.Viewer, "GET", "/api/servers/a/lists") && !May(UserRole.Viewer, "POST", "/api/servers/a/player"),
+          && !May(UserRole.Viewer, "GET", "/api/servers/a/lists") && !May(UserRole.Viewer, "POST", "/api/servers/a/player")
+          && !May(UserRole.Viewer, "GET", "/api/servers/a/records") && !May(UserRole.Viewer, "POST", "/api/servers/a/records")
+          && May(UserRole.Moderator, "POST", "/api/servers/a/records") && May(UserRole.Viewer, "GET", "/api/servers/a/metrics"),
         "a viewer can watch but not read the console or manage players");
     Check(May(UserRole.Moderator, "GET", "/api/servers/a/log") && May(UserRole.Moderator, "POST", "/api/servers/a/player")
           && new[] { "stop", "cmd", "settings", "restore", "backup", "update" }.All(a =>
@@ -1990,6 +1995,22 @@ static int GetFreeTcpPort()
               && said.Last().Contains("cancelled"), "a countdown is listed and can be cancelled");
         await http.PostAsync(url + "restart", null);
         Check(restarts == 2, "restart without a warning still happens at once");
+
+        local.Query = (_, cmd) => Task.FromResult((true, cmd == "roguerust.metrics 0"
+            ? "{\"RogueRustMetrics\":1,\"Latest\":7,\"Samples\":[[7,1798761600,60,16.6,42,900,6000,3,120000,5,9,0,1,12.5,80]],\"PluginSeconds\":10,\"Plugins\":[[\"Kits\",1.5]]}"
+            : "Command not found"));
+        var sampled = await http.GetStringAsync(url + "metrics?after=0");
+        var unsupported = await http.GetStringAsync(url + "metrics?after=3");
+        Check(sampled.Contains("120000") && sampled.Contains("Kits") && unsupported.Contains("false"),
+            "the web Performance tab reads RogueRust samples: " + sampled);
+
+        var notesDir = Path.Combine(Path.GetTempPath(), "highpop-notes-" + Guid.NewGuid().ToString("N"));
+        local.Moderation = new RustModerationService(notesDir);
+        await http.PostAsync(url + "records", new StringContent("{\"steamId\":\"76561198000000001\",\"name\":\"Bob\",\"notes\":\"watch this one\"}"));
+        var badNote = await http.PostAsync(url + "records", new StringContent("{\"steamId\":\"1\",\"notes\":\"x\"}"));
+        var recorded = await http.GetStringAsync(url + "records");
+        Check(recorded.Contains("watch this one") && (int)badNote.StatusCode == 400, "web staff notes are saved and listed");
+        Directory.Delete(notesDir, true);
     }
     catch (Exception ex) { Check(false, "Web API default local binding: " + ex.Message); }
     finally { local.Stop(); }

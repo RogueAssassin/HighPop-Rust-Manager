@@ -70,6 +70,7 @@ internal sealed class Host
         var metrics = _sp.GetRequiredService<SystemMetricsService>();
         var net = _sp.GetRequiredService<NetworkMonitorService>();
         api.Users = _sp.GetRequiredService<UserService>();
+        api.Moderation = _sp.GetRequiredService<RustModerationService>();
         var perf = _sp.GetRequiredService<PerformanceMonitorService>();
         api.Perf = perf;
         var history = _sp.GetRequiredService<PerfHistoryService>();

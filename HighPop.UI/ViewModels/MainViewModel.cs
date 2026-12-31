@@ -357,6 +357,7 @@ public partial class MainViewModel : BaseViewModel
         _webApi.SendCmd       = async (id, cmd) => await manager.SendCommandAsync(id, cmd);
         _webApi.GetMetrics    = () => metrics.Current;
         _webApi.Perf          = perfMonitor;
+        _webApi.Moderation    = _moderation;
         _webApi.Query         = (id, cmd) => manager.QueryAsync(id, cmd);
         _webApi.SaveVariable  = async (id, name, value) =>
         {

@@ -29,7 +29,7 @@
 
 ## Quick start
 
-HighPop v1.5.18 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
+HighPop v1.5.19 has three installs; the full steps, options and troubleshooting are in the **[install guide](docs/install.md)**.
 
 | Variant | Download from [Releases](../../releases/latest) | Run |
 |---|---|---|
@@ -53,7 +53,7 @@ Each server has a sidebar with six groups. Pages are built the first time you op
 | **Players** | Playing now, player tools, chat & reports, moderation, history, statistics, activity |
 | **Configure** | Server settings, Rust settings, config files, mods |
 | **Automation** | Lifecycle rules, schedule, backups, log watcher |
-| **Monitoring** | Server info, charts, action log |
+| **Monitoring** | Server info, charts, performance, action log |
 | **Files** | File browser for the server folder |
 
 <table>
@@ -68,6 +68,9 @@ Each server has a sidebar with six groups. Pages are built the first time you op
   <tr>
     <td><img src="docs/screenshots/automation.png" alt="Automation page"><br><sub><b>Automation</b>: auto-start, always-on recovery, wake on demand, crash restarts and safe live updates.</sub></td>
     <td><img src="docs/screenshots/monitoring-info.png" alt="Monitoring info"><br><sub><b>Monitoring → Info</b>: installed build, mod framework, WebRCON state and shortcuts to logs and config.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/monitoring-performance.png" alt="Performance page"><br><sub><b>Monitoring → Performance</b>: server FPS, slowest frames, memory, entities, players, network traffic and time in plugin hooks. Needs RogueRust 4.4.96 or later.</sub></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/screenshots/player-tools.png" alt="Player tools"><br><sub><b>Players → Player tools</b>: target a player, give items from a searchable list, run player actions, teleport, manage roles and apply loadouts.</sub></td>
@@ -95,7 +98,7 @@ Actions that need input open over the workspace, so you never lose your place.
 
 ### Web dashboard
 
-Turn on the Web API in **Settings** and open its address from any browser, including your gaming PC. Sign in with a HighPop user name and password or an access token. Servers are listed on the left; each one has Overview, Players, Console, Bans & mutes, Settings, Startup & info, Backups and Notes tabs, plus player moderation (kick, timed bans, mute, teleport, give items) for admins. The screenshots below use sample data.
+Turn on the Web API in **Settings** and open its address from any browser, including your gaming PC. Sign in with a HighPop user name and password or an access token. Servers are listed on the left; each one has Overview, Players, Console, Bans & mutes, Performance, Settings, Startup & info, Backups and Notes tabs, plus player moderation (kick, timed bans, mute, teleport, give items) for admins. The screenshots below use sample data.
 
 <table>
   <tr>
@@ -104,7 +107,10 @@ Turn on the Web API in **Settings** and open its address from any browser, inclu
   </tr>
   <tr>
     <td><img src="docs/screenshots/dashboard-console.png" alt="Dashboard console"><br><sub><b>Console</b>: the live server log with a command box and log download.</sub></td>
-    <td><img src="docs/screenshots/dashboard-players.png" alt="Dashboard players and player tools"><br><sub><b>Players</b>: who is online, one-click kick and ban, and the player tools panel.</sub></td>
+    <td><img src="docs/screenshots/dashboard-players.png" alt="Dashboard players and player tools"><br><sub><b>Players</b>: who is online, player profiles with staff notes, noted and banned players, and the player tools panel.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/dashboard-performance.png" alt="Dashboard performance"><br><sub><b>Performance</b>: the same live charts and plugin times as the desktop page.</sub></td>
   </tr>
 </table>
 
