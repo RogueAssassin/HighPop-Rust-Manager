@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.18
+
+- Web dashboard Stop and Restart can warn players in game first, for up to 30 minutes, with a visible countdown that can be cancelled.
+- Web dashboard console has a search box and Chat, Kills, Plugins and Errors filters.
+
 ## 1.5.17
 
 - Web dashboard Overview shows server FPS and entity count, and the CPU chart scales to the recent peak.

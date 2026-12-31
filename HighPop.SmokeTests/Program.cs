@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.17", "application and release metadata report v1.5.17");
+Check(AppInfo.Version == "1.5.18", "application and release metadata report v1.5.18");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1966,6 +1966,30 @@ static int GetFreeTcpPort()
         http.DefaultRequestHeaders.Authorization = new("Bearer", "smoke-token");
         var health = await http.GetStringAsync($"http://127.0.0.1:{port}/api/servers/smoke/health");
         Check(health.Contains("59") && health.Contains("128059"), "the Overview tab can read server FPS and entity count: " + health);
+
+        var said = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var restarts = 0;
+        var target = new HighPop.Models.GameServer { Id = "smoke", Status = HighPop.Models.ServerStatus.Running };
+        local.GetServers = () => [target];
+        local.SendCmd = (_, cmd) => { said.Enqueue(cmd); return Task.CompletedTask; };
+        local.RestartServer = _ => { Interlocked.Increment(ref restarts); return Task.CompletedTask; };
+        local.CountdownSecond = TimeSpan.FromMilliseconds(5);
+        var url = $"http://127.0.0.1:{port}/api/servers/smoke/";
+        await http.PostAsync(url + "restart", new StringContent("{\"warnMinutes\":1}"));
+        for (var i = 0; i < 100 && restarts == 0; i++) await Task.Delay(50);
+        Check(restarts == 1 && said.Count == 3 && said.First().Contains("restarts in 1 minute"),
+            "a restart countdown warns players, then restarts once: " + string.Join(" | ", said));
+
+        said.Clear();
+        local.CountdownSecond = TimeSpan.FromSeconds(1);
+        await http.PostAsync(url + "restart", new StringContent("{\"warnMinutes\":5}"));
+        var listed = await http.GetStringAsync($"http://127.0.0.1:{port}/api/servers");
+        await http.PostAsync(url + "cancel-countdown", null);
+        var after = await http.GetStringAsync($"http://127.0.0.1:{port}/api/servers");
+        Check(restarts == 1 && listed.Contains("econdsLeft", StringComparison.Ordinal) && !after.Contains("econdsLeft", StringComparison.Ordinal)
+              && said.Last().Contains("cancelled"), "a countdown is listed and can be cancelled");
+        await http.PostAsync(url + "restart", null);
+        Check(restarts == 2, "restart without a warning still happens at once");
     }
     catch (Exception ex) { Check(false, "Web API default local binding: " + ex.Message); }
     finally { local.Stop(); }
