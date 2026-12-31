@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.15", "application and release metadata report v1.5.15");
+Check(AppInfo.Version == "1.5.16", "application and release metadata report v1.5.16");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1912,6 +1912,18 @@ static int GetFreeTcpPort()
     return port;
 }
 
+{
+    // The web console follows the log with a cursor that keeps moving after the buffer fills.
+    var console = new ServerInstance(new GameServer());
+    for (var i = 0; i < 700; i++) console.AddToLog(new ConsoleMessage { Text = $"line {i}" });
+    var (held, cursor) = console.GetLogSince(0);
+    console.AddToLog(new ConsoleMessage { Text = "after full" });
+    var (newer, next) = console.GetLogSince(cursor);
+    Check(held.Count == 500 && newer is [{ Text: "after full" }] && next > cursor
+          && console.GetLogSince(next).Lines.Count == 0,
+        "the web console keeps receiving lines after the buffer is full");
+    Check(console.GetLogSince(long.MaxValue).Lines.Count == 500, "a cursor from the future starts over");
+}
 {
     // Web roles: what each may request, which player actions, and what is hidden from the log.
     bool May(UserRole role, string method, string path) => WebAccess.Allows(role, WebAccess.Required(method, path));

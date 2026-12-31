@@ -94,10 +94,29 @@ public class ServerInstance
     public TimeSpan Uptime => StartTime.HasValue ? DateTime.Now - StartTime.Value : TimeSpan.Zero;
 
     private const int MaxLogLines = 500;
+    // Starts from the clock so a browser's position from an earlier run is never ahead of new lines.
+    private static long _sequence = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1000;
+
+    /// <summary>
+    /// Lines newer than <paramref name="cursor"/> (0 for everything held) and the cursor to pass next.
+    /// A line count cannot be used: the buffer is capped, so the count stops moving once it is full.
+    /// </summary>
+    public (List<ConsoleMessage> Lines, long Next) GetLogSince(long cursor)
+    {
+        lock (LogLock)
+        {
+            if (Log.Count == 0) return ([], cursor);
+            var newest = Log[^1].Sequence;
+            if (cursor > newest) cursor = 0;
+            return (Log.Where(m => m.Sequence > cursor).ToList(), newest);
+        }
+    }
+
     public void AddToLog(ConsoleMessage msg)
     {
         lock (LogLock)
         {
+            msg.Sequence = Interlocked.Increment(ref _sequence);
             Log.Add(msg);
             while (Log.Count > MaxLogLines) Log.RemoveAt(0);
         }

@@ -10,6 +10,8 @@ public class ConsoleMessage
     private string _source = string.Empty;
 
     public DateTime Timestamp { get; set; } = DateTime.Now;
+    /// <summary>Order in the server's console buffer; the web dashboard asks for lines after one.</summary>
+    public long Sequence { get; internal set; }
     public string Text
     {
         get => _text;
