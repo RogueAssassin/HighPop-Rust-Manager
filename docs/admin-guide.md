@@ -102,15 +102,15 @@ the latest public build:
 
 | Framework | Source | File |
 |---|---|---|
-| Oxide/uMod | [OxideMod/Oxide.Rust](https://github.com/OxideMod/Oxide.Rust/releases) latest release (uMod's public download redirects to the same file) | `Oxide.Rust.zip` |
-| Carbon | [CarbonCommunity/Carbon](https://github.com/CarbonCommunity/Carbon/releases) latest production build | `Carbon.Windows.Release.zip` |
+| Oxide/uMod | [OxideMod/Oxide.Rust](https://github.com/OxideMod/Oxide.Rust/releases) latest release (uMod's public download redirects to the same file) | `Oxide.Rust.zip` on Windows, `Oxide.Rust-linux.zip` on Linux |
+| Carbon | [CarbonCommunity/Carbon](https://github.com/CarbonCommunity/Carbon/releases) latest production build | `Carbon.Windows.Release.zip` on Windows, `Carbon.Linux.Release.tar.gz` on Linux |
 
 Before anything is extracted, HighPop checks that:
 
 - the file comes from that project's own release downloads on `github.com` over HTTPS,
 - its size and SHA-256 match the values GitHub publishes for the release asset, and
 - the archive contains the framework's required files (`Oxide.Core.dll` and `Oxide.Rust.dll`, or
-  `carbon/managed/Carbon.dll` and the `winhttp.dll` loader).
+  `carbon/managed/Carbon.dll` and its loader: `winhttp.dll` on Windows, `libdoorstop.so` on Linux).
 
 If any check fails, or GitHub publishes no SHA-256 for the file, the server folder is not touched and
 the Mods page shows why. The hash protects against a corrupted or swapped download on the way to you;
@@ -315,6 +315,6 @@ New servers have **Update Rust automatically when a new build is out** switched 
 5. reinstalls Oxide, or refreshes Carbon, retrying up to three times, and checks it is detected (Install or update and `highpop-server install` do this too),
 6. starts the server.
 
-If the new build cannot be confirmed, the previous installation is started again. If Oxide or Carbon cannot be restored the server stays stopped and you are notified, so a modded server never comes back as vanilla; tick **Start anyway** to change that. HighPop cannot install Carbon on Linux, so there it only checks Carbon is still present.
+If the new build cannot be confirmed, the previous installation is started again. If Oxide or Carbon cannot be restored the server stays stopped and you are notified, so a modded server never comes back as vanilla; tick **Start anyway** to change that.
 
 The headless host runs the same watcher. Set it up with `highpop-server autoupdate "My Rust" on --every 30 --warn 10` while the host is stopped, then start the host.

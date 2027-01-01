@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.22", "application and release metadata report v1.5.22");
+Check(AppInfo.Version == "1.5.23", "application and release metadata report v1.5.23");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -326,7 +326,10 @@ Check(server.KeepOnline && server.AutoRestart && !server.ShutDownWhenEmpty,
 Check(ModManagerService.OxideReleaseRepo == "OxideMod/Oxide.Rust"
       && ModManagerService.OxideWindowsAsset == "Oxide.Rust.zip"
       && ModManagerService.CarbonReleaseRepo == "CarbonCommunity/Carbon"
-      && ModManagerService.CarbonWindowsAsset == "Carbon.Windows.Release.zip",
+      && ModManagerService.CarbonWindowsAsset == "Carbon.Windows.Release.zip"
+      && ModManagerService.OxideLinuxAsset == "Oxide.Rust-linux.zip"
+      && ModManagerService.CarbonLinuxAsset == "Carbon.Linux.Release.tar.gz"
+      && ModManagerService.CarbonAsset == (OperatingSystem.IsWindows() ? ModManagerService.CarbonWindowsAsset : ModManagerService.CarbonLinuxAsset),
     "Oxide and Carbon install from their official GitHub releases");
 
 // Framework downloads must match the SHA-256 digest GitHub publishes for the release asset.
@@ -436,6 +439,36 @@ using (var carbonArchiveBytes = new MemoryStream())
         catch (InvalidDataException) { carbonMissingRejected = true; }
     }
     Check(carbonMissingRejected, "Carbon updater validates Carbon.dll and its loader before extraction");
+
+    // The Linux archive is a tar.gz with its own loader; on Linux that loader is switched on at launch.
+    var carbonRoot = Directory.CreateTempSubdirectory("highpop-carbon-").FullName;
+    var tree = Path.Combine(carbonRoot, "tree");
+    Directory.CreateDirectory(Path.Combine(tree, "carbon", "managed"));
+    foreach (var file in new[] { "carbon/managed/Carbon.dll", "carbon/managed/Carbon.Preloader.dll", "libdoorstop.so" })
+        File.WriteAllText(Path.Combine(tree, file), "x");
+    byte[] Pack()
+    {
+        using var packed = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+            System.Formats.Tar.TarFile.CreateFromDirectory(tree, gzip, includeBaseDirectory: false);
+        return packed.ToArray();
+    }
+    ModManagerService.ValidateCarbonLinuxArchive(Pack());
+    var carbonLaunch = new System.Diagnostics.ProcessStartInfo("RustDedicated");
+    ServerManagerService.ConfigureLinuxLaunch(carbonLaunch, tree);
+    Check(carbonLaunch.Environment["DOORSTOP_ENABLED"] == "1"
+          && carbonLaunch.Environment["DOORSTOP_TARGET_ASSEMBLY"] == Path.Combine(tree, "carbon", "managed", "Carbon.Preloader.dll")
+          && carbonLaunch.Environment["LD_PRELOAD"]!.StartsWith(Path.Combine(tree, "libdoorstop.so"), StringComparison.Ordinal),
+        "a Linux server with Carbon starts with its loader switched on");
+    File.Delete(Path.Combine(tree, "libdoorstop.so"));
+    var noLoaderRejected = false;
+    try { ModManagerService.ValidateCarbonLinuxArchive(Pack()); }
+    catch (InvalidDataException) { noLoaderRejected = true; }
+    var plainLaunch = new System.Diagnostics.ProcessStartInfo("RustDedicated");
+    ServerManagerService.ConfigureLinuxLaunch(plainLaunch, tree);
+    Check(noLoaderRejected && !plainLaunch.Environment.ContainsKey("DOORSTOP_ENABLED"),
+        "a Carbon archive without its Linux loader is refused, and nothing is preloaded without one");
+    Directory.Delete(carbonRoot, recursive: true);
 }
 
 using (var oxideArchiveBytes = new MemoryStream())

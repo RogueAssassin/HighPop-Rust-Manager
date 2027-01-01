@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.23
+
+- Carbon can now be installed and updated on Linux (`Carbon.Linux.Release.tar.gz`), and a Linux server with Carbon is started with its loader switched on. Before, a hand-installed Carbon did not load. Windows and Linux each download their own Oxide and Carbon builds.
+- Advanced metadata to v1.5.23.
+
 ## 1.5.22
 
 - Linux: the `.deb` packages now install the 32-bit libraries SteamCMD needs. Without them, installing Rust failed with `SteamCMD exited with code 127`; the message now says how to fix it.
