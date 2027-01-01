@@ -79,7 +79,7 @@ StartupWMClass=HighPop.Desktop
 EOF
   chmod 644 "$root/usr/share/applications/highpop-desktop.desktop"
   ln -s "$dir/$main" "$root/usr/bin/highpop-desktop"
-  depends="libc6, libx11-6, libice6, libsm6, libfontconfig1"
+  depends="libc6, libx11-6, libice6, libsm6, libfontconfig1, lib32gcc-s1, lib32stdc++6, ca-certificates"
   description="HighPop Rust Manager (desktop)
  Desktop app for installing, running and administering Rust and other dedicated
  game servers."
@@ -119,7 +119,7 @@ else
 fi
 EOF
   chmod 755 "$root/usr/bin/highpop-server"
-  depends="libc6, systemd, adduser"
+  depends="libc6, systemd, adduser, lib32gcc-s1, lib32stdc++6, ca-certificates"
   description="HighPop Rust Manager (headless server)
  Runs HighPop without a window as a systemd service: reattaches to running
  servers, restarts crashed ones and serves the Web API."
