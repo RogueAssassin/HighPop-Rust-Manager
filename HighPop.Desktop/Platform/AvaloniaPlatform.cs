@@ -64,6 +64,11 @@ internal sealed class AvaloniaPlatform : IPlatformUi
     public RemoveServerResult ShowRemoveServer(string serverName) =>
         Block(() => RemoveServerWindow.ShowAsync(MainWindow, serverName));
 
+    public async Task<WipeRequest?> AskWipeAsync(string serverName, string seed, string worldSize) =>
+        MainWindow is { } owner
+            ? await Views.WipeWindow.Create(owner, serverName, seed, worldSize).ShowDialog<WipeRequest?>(owner)
+            : null;
+
     public void ShowSettings(SettingsViewModel settings, MainViewModel main) =>
         Block(async () =>
         {

@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HighPop.Desktop.Views.WipeWindow"
+        Title="Wipe server" Width="460" SizeToContent="Height" CanResize="False">
+  <StackPanel Margin="24" Spacing="6">
+    <TextBlock x:Name="Heading" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+    <RadioButton x:Name="RbMap" IsChecked="True" Content="Map wipe (keeps blueprints)" />
+    <RadioButton x:Name="RbFull" Content="Full wipe (map, blueprints and player data)" />
+
+    <TextBlock Text="New map seed (blank keeps the current one)" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBox x:Name="TbSeed" FontFamily="Consolas,Menlo,monospace" />
+      <Button Grid.Column="1" Content="Random" Click="Random_Click" />
+    </Grid>
+
+    <TextBlock Text="World size" FontSize="12" Opacity="0.7" />
+    <TextBox x:Name="TbSize" FontFamily="Consolas,Menlo,monospace" />
+
+    <TextBlock Text="Warn players for this many minutes (0 = right now)" FontSize="12" Opacity="0.7" />
+    <TextBox x:Name="TbWarn" Text="5" FontFamily="Consolas,Menlo,monospace" />
+
+    <CheckBox x:Name="CbStart" IsChecked="True" Content="Start the server when the wipe is done" />
+
+    <TextBlock Text="The server is stopped and backed up first. Plugin data is not touched." FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+    <TextBlock x:Name="ErrorText" Foreground="{DynamicResource AccentRedBrush}" TextWrapping="Wrap" IsVisible="False" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
+      <Button Content="Cancel" Click="Cancel_Click" />
+      <Button Classes="danger" Content="Wipe server" Click="Wipe_Click" />
+    </StackPanel>
+  </StackPanel>
+</Window>

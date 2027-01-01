@@ -16,6 +16,9 @@ public interface IPlatformUi
     void SetClipboardText(string text);
     RemoveServerResult ShowRemoveServer(string serverName);
 
+    /// <summary>Asks what to wipe; null when cancelled.</summary>
+    Task<WipeRequest?> AskWipeAsync(string serverName, string seed, string worldSize);
+
     /// <summary>False when this app cannot replace itself yet, so it must not offer to install.</summary>
     bool SupportsSelfUpdate { get; }
 
@@ -99,6 +102,9 @@ public static class Dialogs
 
     public static RemoveServerResult RemoveServer(string serverName) =>
         Platform?.ShowRemoveServer(serverName) ?? RemoveServerResult.Cancel;
+
+    public static Task<WipeRequest?> AskWipeAsync(string serverName, string seed, string worldSize) =>
+        Platform?.AskWipeAsync(serverName, seed, worldSize) ?? Task.FromResult<WipeRequest?>(null);
 
     public static void Settings(HighPop.ViewModels.SettingsViewModel settings, HighPop.ViewModels.MainViewModel main) =>
         Platform?.ShowSettings(settings, main);

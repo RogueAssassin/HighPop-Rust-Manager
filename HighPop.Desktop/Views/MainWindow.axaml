@@ -264,6 +264,9 @@
                       <Button Content="Restart" Command="{Binding RestartCommand}" IsEnabled="{Binding CanStop}" ToolTip.Tip="Restart" />
                       <Button Content="Install or update" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstallServerFiles}"
                               ToolTip.Tip="Pulls and validates the latest Rust Dedicated Server files. Stop Rust before using this button." />
+                      <Button Classes="danger" Content="Wipe server" IsVisible="{Binding IsRust}"
+                              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).WipeServerCommand}" CommandParameter="{Binding}"
+                              ToolTip.Tip="Back up, delete the map (or everything), set a new seed and start again. Click again during the countdown to cancel." />
                       <Button Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center"
                               Command="{Binding OpenInstallFolderCommand}" ToolTip.Tip="Open install folder">
                         <ctl:StrokeIcon Data="{StaticResource IconFolder}" Width="16" Height="16" />

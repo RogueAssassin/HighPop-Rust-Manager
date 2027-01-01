@@ -60,6 +60,7 @@ public class ScheduledTaskService : IDisposable
     private readonly ServerManagerService _manager;
     private readonly BackupService _backup;
     private readonly NotificationService _notifications;
+    private readonly WipeService _wipe;
     private readonly System.Timers.Timer _timer;
     private readonly object _lock = new();
     private readonly object _saveLock = new();
@@ -80,8 +81,9 @@ public class ScheduledTaskService : IDisposable
     public Func<string, Task>? UpdateServer { get; set; }
 
     public ScheduledTaskService(ConfigService config, ServerManagerService manager, BackupService backup,
-                                NotificationService notifications)
+                                NotificationService notifications, WipeService wipe)
     {
+        _wipe          = wipe;
         _config        = config;
         _manager       = manager;
         _backup        = backup;
@@ -302,12 +304,9 @@ public class ScheduledTaskService : IDisposable
                     break;
                 case ScheduledActionType.Wipe:
                 case ScheduledActionType.WipeMap:
-                    if (!await ExecuteWipeAsync(server, task.Action == ScheduledActionType.Wipe))
-                    {
-                        task.LastResult = "Skipped — this game does not support scheduled wipes";
-                        PublishTaskExecuted(task, task.LastResult);
-                        return;
-                    }
+                    // A scheduled wipe keeps the map settings, warns for two minutes and starts the server.
+                    await _wipe.WipeAsync(server, new WipeRequest(task.Action == ScheduledActionType.Wipe),
+                        LifecycleInitiator.Scheduler);
                     break;
                 case ScheduledActionType.Broadcast:
                     if (!_manager.IsRunning(server.Id))
@@ -374,107 +373,6 @@ public class ScheduledTaskService : IDisposable
                 System.Diagnostics.Debug.WriteLine($"[Scheduler] TaskExecuted subscriber failed: {ex}");
             }
         }
-    }
-
-    // Returns false if the game doesn't support wipes (caller reports the skip).
-    private async Task<bool> ExecuteWipeAsync(Models.GameServer server, bool fullWipe)
-    {
-        var plugin = Games.GameRegistry.All.FirstOrDefault(p => p.GameId == server.GameId);
-        if (plugin is not Games.IWipePlugin wipePlugin)
-            return false;
-
-        // Warn players and stop the server (skip warning if already stopped)
-        if (_manager.IsRunning(server.Id))
-        {
-            var warningGeneration = server.LifecycleGeneration;
-            await _manager.WarnPlayersAsync(server, "Server wiping in 2 minutes — all world data will be reset");
-            await Task.Delay(120_000);
-            if (!ServerLifecycleRules.IsCurrent(server, warningGeneration)
-                || server.DesiredState != ServerDesiredState.Running)
-            {
-                _manager.InjectLogLine(server.Id,
-                    "[Wipe] Cancelled because a newer lifecycle request superseded the countdown.",
-                    Models.ConsoleMessageType.Warning);
-                return true;
-            }
-            await _manager.StopAsync(server, fullWipe ? "Scheduled full wipe" : "Scheduled map wipe",
-                LifecycleInitiator.Scheduler);
-            // Wipes delete world files; wait until Rust has actually released them.
-            await _manager.WaitForServerReleasedAsync(server, TimeSpan.FromSeconds(30));
-        }
-        var stoppedGeneration = server.LifecycleGeneration;
-
-        // Wipes are destructive. A successful restorable backup is a hard precondition,
-        // even when the server's normal backup toggle is off.
-        await _backup.CreateBackupAsync(server);
-        _manager.InjectLogLine(server.Id, "[Wipe] Safety backup completed.",
-            Models.ConsoleMessageType.System);
-
-        // Collect and delete wipe paths (glob-resolved)
-        var patterns = fullWipe
-            ? wipePlugin.GetFullWipePaths(server)
-            : wipePlugin.GetMapWipePaths(server);
-
-        int deleted = 0;
-        var errors  = new System.Text.StringBuilder();
-        var installRoot = System.IO.Path.GetFullPath(server.InstallPath)
-            .TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar)
-            + System.IO.Path.DirectorySeparatorChar;
-
-        foreach (var pattern in patterns)
-        {
-            var absPattern = System.IO.Path.GetFullPath(System.IO.Path.Combine(server.InstallPath, pattern));
-            if (!absPattern.StartsWith(installRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                errors.AppendLine($"Rejected unsafe wipe path: {pattern}");
-                continue;
-            }
-            var dir        = System.IO.Path.GetDirectoryName(absPattern) ?? server.InstallPath;
-            var glob       = System.IO.Path.GetFileName(absPattern);
-
-            if (!System.IO.Directory.Exists(dir)) continue;
-
-            // Delete matching files
-            foreach (var file in System.IO.Directory.GetFiles(dir, glob))
-            {
-                try { System.IO.File.Delete(file); deleted++; }
-                catch (Exception ex) { errors.AppendLine(ex.Message); }
-            }
-
-            // Delete matching directories (e.g. storage_1/*)
-            if (glob == "*")
-            {
-                foreach (var sub in System.IO.Directory.GetDirectories(dir))
-                {
-                    try { System.IO.Directory.Delete(sub, recursive: true); deleted++; }
-                    catch (Exception ex) { errors.AppendLine(ex.Message); }
-                }
-            }
-        }
-
-        var label = fullWipe ? "Full wipe" : "Map wipe";
-        _manager.InjectLogLine(server.Id,
-            $"[Wipe] {label} complete — {deleted} item(s) removed" +
-            (errors.Length > 0 ? $" (errors: {errors})" : ""),
-            Models.ConsoleMessageType.Warning);
-
-        await _notifications.NotifyAsync(
-            $"🗑 {label} — {server.DisplayName}",
-            $"{label} complete on **{server.DisplayName}** — {deleted} item(s) removed. Restarting now.",
-            "#D29922");
-
-        await Task.Delay(2000);
-        if (!ServerLifecycleRules.IsCurrent(server, stoppedGeneration)
-            || server.DesiredState != ServerDesiredState.Stopped)
-        {
-            _manager.InjectLogLine(server.Id,
-                "[Wipe] Automatic restart cancelled because a newer lifecycle request superseded it.",
-                Models.ConsoleMessageType.Warning);
-            return true;
-        }
-        await _manager.StartAsync(server, LifecycleInitiator.Scheduler,
-            fullWipe ? "Restart after scheduled full wipe" : "Restart after scheduled map wipe");
-        return true;
     }
 
     private Models.GameServer? GetServer(string id)

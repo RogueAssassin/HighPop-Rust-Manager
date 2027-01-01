@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.19", "application and release metadata report v1.5.19");
+Check(AppInfo.Version == "1.5.20", "application and release metadata report v1.5.20");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1732,6 +1732,31 @@ try
     catch (InvalidDataException) { restoreRejected = true; }
     Check(restoreRejected && !File.Exists(Path.Combine(testRoot, "escaped.txt")),
         "backup ZIP traversal rejected");
+
+    // Wipe: real files in a throwaway install folder, server stopped.
+    using var wipeNetwork = new NetworkMonitorService();
+    var wipeManager = new ServerManagerService(config, wipeNetwork, new RustTelemetryService(config),
+        new ServerLifecycleCoordinator(config), new ServerHygieneService(config));
+    var wipes = new WipeService(wipeManager, backups, new NotificationService(config));
+    var wiped = new GameServer { Id = "wipe-test", DisplayName = "Wipe test", GameId = "rust", InstallPath = Path.Combine(testRoot, "wipe") };
+    var saves = Path.Combine(wiped.InstallPath, "server", "highpop");
+    Directory.CreateDirectory(Path.Combine(saves, "cfg"));
+    string[] world = ["proceduralmap.4500.1.250.map", "MyIsland.250.sav", "MyIsland.250.sav.1", "sv.files.250.db"];
+    string[] playerFiles = ["player.blueprints.5.db", "player.blueprints.5.db-wal", "player.deaths.5.db"];
+    foreach (var name in world.Concat(playerFiles).Append(Path.Combine("cfg", "users.cfg")))
+        File.WriteAllText(Path.Combine(saves, name), "x");
+    bool Has(string name) => File.Exists(Path.Combine(saves, name));
+
+    await wipes.WipeAsync(wiped, new WipeRequest(false, "777", "3500", 0, false), LifecycleInitiator.Operator);
+    Check(!world.Any(Has) && playerFiles.All(Has) && Has(Path.Combine("cfg", "users.cfg"))
+          && wiped.GameSpecificSettings["seed"] == "777" && wiped.GameSpecificSettings["worldSize"] == "3500"
+          && backups.GetBackupsForServer(wiped).Any(),
+        "map wipe backs up, removes only world files and sets the new map");
+    await wipes.WipeAsync(wiped, new WipeRequest(true, WarnMinutes: 0, StartAfter: false), LifecycleInitiator.Operator);
+    Check(!playerFiles.Any(Has) && Has(Path.Combine("cfg", "users.cfg")) && wiped.GameSpecificSettings["seed"] == "777",
+        "full wipe also removes the player databases and keeps the config");
+    Check(WipeService.Validate(new WipeRequest(false, "abc")) != null && WipeService.Validate(new WipeRequest(false, "", "99999")) != null,
+        "wipe refuses a bad seed or world size");
 }
 finally
 {
@@ -1934,6 +1959,7 @@ static int GetFreeTcpPort()
           && !May(UserRole.Viewer, "GET", "/api/servers/a/log") && !May(UserRole.Viewer, "GET", "/api/servers/a/log/download")
           && !May(UserRole.Viewer, "GET", "/api/servers/a/lists") && !May(UserRole.Viewer, "POST", "/api/servers/a/player")
           && !May(UserRole.Viewer, "GET", "/api/servers/a/records") && !May(UserRole.Viewer, "POST", "/api/servers/a/records")
+          && !May(UserRole.Moderator, "POST", "/api/servers/a/wipe")
           && May(UserRole.Moderator, "POST", "/api/servers/a/records") && May(UserRole.Viewer, "GET", "/api/servers/a/metrics"),
         "a viewer can watch but not read the console or manage players");
     Check(May(UserRole.Moderator, "GET", "/api/servers/a/log") && May(UserRole.Moderator, "POST", "/api/servers/a/player")

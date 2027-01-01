@@ -72,6 +72,17 @@ Every player tool targets the Steam64 ID when it is known, quotes names, and val
 amounts and loadout names, so a value cannot inject a second console command. Destructive actions ask
 for confirmation first.
 
+## Wiping a server
+
+**Wipe server** (desktop, next to Install or update) and **Wipe** (web dashboard, administrators) do the whole wipe:
+
+1. Warn players in game for the minutes you choose. Cancel during this countdown and nothing changes.
+2. Stop the server and take a backup. If the backup fails, nothing is deleted.
+3. Delete the world files in `server/<identity>/`: maps, saves (including the rotated `.sav.1` copies) and sign images (`sv.files.*`). A **full** wipe also deletes the blueprint, death, identity, state and token databases.
+4. Set the new seed and world size, if you gave them, and start the server.
+
+The `cfg` folder and plugin data (`oxide/data`, `carbon/data`) are not touched; reset those yourself if your plugins need it. A custom map is chosen by its URL, so change **Custom map URL** before wiping to switch maps. Scheduled wipes do the same work with a two minute warning and keep the current seed.
+
 ## server.cfg and map size
 
 Set the map size with **World size** in Server Settings; HighPop passes it to Rust as

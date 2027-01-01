@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.20
+
+- A **Wipe server** button on the desktop and web dashboard: map or full wipe with a new seed and world size, a player countdown you can cancel, and a backup first.
+- Fixed wipes deleting nothing on Linux, and leaving Rust's rotated saves and custom map saves behind. Wipes now also remove sign images (`sv.files`), and a wipe that cannot delete a file no longer starts the server.
+- Advanced metadata to v1.5.20.
+
 ## 1.5.19
 
 - Monitoring has a Performance page: server FPS, slowest frames, memory, entities, players, network traffic and time in plugin hooks, read over WebRCON from the RogueRust extension (`roguerust.metrics`).

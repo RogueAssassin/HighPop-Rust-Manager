@@ -382,19 +382,20 @@ public class RustPlugin : GamePluginBase, IWipePlugin
     {
         var identity = GetIdentity(server);
         // Map-only wipe preserves blueprint/player databases.
-        return [$@"server\{identity}\proceduralmap.*.map",
-                $@"server\{identity}\proceduralmap.*.sav"];
+        // Any map name (custom maps too), Rust's rotated saves, and the images players put on signs.
+        // Path.Combine, because backslashes are part of the file name on Linux.
+        var folder = Path.Combine("server", identity);
+        return new[] { "*.map", "*.sav", "*.sav.*", "sv.files.*" }.Select(p => Path.Combine(folder, p));
     }
 
     public IEnumerable<string> GetFullWipePaths(GameServer server)
     {
         var identity = GetIdentity(server);
-        return GetMapWipePaths(server).Concat([
-                $@"server\{identity}\player.blueprints.*.db",
-                $@"server\{identity}\player.deaths.*.db",
-                $@"server\{identity}\player.identities.*.db",
-                $@"server\{identity}\player.states.*.db",
-                $@"server\{identity}\player.tokens.*.db"]);
+        var folder = Path.Combine("server", identity);
+        // The trailing pattern also takes SQLite's -wal and -journal files.
+        return GetMapWipePaths(server).Concat(
+            new[] { "blueprints", "deaths", "identities", "states", "tokens" }
+                .Select(name => Path.Combine(folder, $"player.{name}.*")));
     }
 
     public override Dictionary<string, string> GetDefaultSettings() => new()

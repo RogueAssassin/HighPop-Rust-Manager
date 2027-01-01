@@ -86,6 +86,8 @@ internal sealed class Host
                 if (perf.Get(id) is { Alive: true } m) history.Record(id, m.CurrentCpu, m.CurrentMemMb);
         }, null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
         api.SendCmd = (id, cmd) => _manager.SendCommandAsync(id, cmd);
+        api.Wipes = _sp.GetRequiredService<WipeService>();
+        api.SaveServers = () => { _config.SaveServers(_servers); return Task.CompletedTask; };
         api.GetLog = (id, offset) =>
         {
             if (_manager.GetInstance(id) is not { } inst) return ([], [], offset);
