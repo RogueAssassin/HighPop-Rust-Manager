@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.20", "application and release metadata report v1.5.20");
+Check(AppInfo.Version == "1.5.21", "application and release metadata report v1.5.21");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -1740,21 +1740,29 @@ try
     var wipes = new WipeService(wipeManager, backups, new NotificationService(config));
     var wiped = new GameServer { Id = "wipe-test", DisplayName = "Wipe test", GameId = "rust", InstallPath = Path.Combine(testRoot, "wipe") };
     var saves = Path.Combine(wiped.InstallPath, "server", "highpop");
-    Directory.CreateDirectory(Path.Combine(saves, "cfg"));
-    string[] world = ["proceduralmap.4500.1.250.map", "MyIsland.250.sav", "MyIsland.250.sav.1", "sv.files.250.db"];
-    string[] playerFiles = ["player.blueprints.5.db", "player.blueprints.5.db-wal", "player.deaths.5.db"];
+    foreach (var folder in new[] { "cfg", "logs", "oxide", "command_history", "serveremoji" })
+        Directory.CreateDirectory(Path.Combine(saves, folder));
+    File.WriteAllText(Path.Combine(saves, "command_history", "a.txt"), "x");
+    string[] world = ["proceduralmap.4500.1.250.map", "MyIsland.250.sav", "MyIsland.250.sav.1", "sv.files.250.db",
+        "clans.291.db", "clans.291.db-wal", "companion.id", "Log.EAC.txt", "player.deaths.5.db", "player.identities.5.db",
+        "player.states.291.db", "player.tokens.db", "relationship.291.db", "sv.ugc_moderation.291.db",
+        "proceduralmap.4500.1.291.navmesh", "proceduralmap.4500.1.291_occlusion.dat"];
+    string[] playerFiles = ["player.blueprints.5.db", "player.blueprints.5.db-wal"];
     foreach (var name in world.Concat(playerFiles).Append(Path.Combine("cfg", "users.cfg")))
         File.WriteAllText(Path.Combine(saves, name), "x");
     bool Has(string name) => File.Exists(Path.Combine(saves, name));
+    bool Kept() => Has(Path.Combine("cfg", "users.cfg")) && Directory.Exists(Path.Combine(saves, "logs"))
+        && Directory.Exists(Path.Combine(saves, "oxide"))
+        && !Directory.Exists(Path.Combine(saves, "command_history")) && !Directory.Exists(Path.Combine(saves, "serveremoji"));
 
     await wipes.WipeAsync(wiped, new WipeRequest(false, "777", "3500", 0, false), LifecycleInitiator.Operator);
-    Check(!world.Any(Has) && playerFiles.All(Has) && Has(Path.Combine("cfg", "users.cfg"))
+    Check(!world.Any(Has) && playerFiles.All(Has) && Kept()
           && wiped.GameSpecificSettings["seed"] == "777" && wiped.GameSpecificSettings["worldSize"] == "3500"
           && backups.GetBackupsForServer(wiped).Any(),
-        "map wipe backs up, removes only world files and sets the new map");
+        "map wipe backs up, keeps only cfg, logs, mods and blueprints, and sets the new map");
     await wipes.WipeAsync(wiped, new WipeRequest(true, WarnMinutes: 0, StartAfter: false), LifecycleInitiator.Operator);
-    Check(!playerFiles.Any(Has) && Has(Path.Combine("cfg", "users.cfg")) && wiped.GameSpecificSettings["seed"] == "777",
-        "full wipe also removes the player databases and keeps the config");
+    Check(!playerFiles.Any(Has) && Kept() && wiped.GameSpecificSettings["seed"] == "777",
+        "full wipe also removes blueprints and keeps cfg and logs");
     Check(WipeService.Validate(new WipeRequest(false, "abc")) != null && WipeService.Validate(new WipeRequest(false, "", "99999")) != null,
         "wipe refuses a bad seed or world size");
 }

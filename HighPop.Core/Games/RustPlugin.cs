@@ -378,24 +378,19 @@ public class RustPlugin : GamePluginBase, IWipePlugin
     }
 
     // IWipePlugin — Rust saves under server/<identity>/
-    public IEnumerable<string> GetMapWipePaths(GameServer server)
-    {
-        var identity = GetIdentity(server);
-        // Map-only wipe preserves blueprint/player databases.
-        // Any map name (custom maps too), Rust's rotated saves, and the images players put on signs.
-        // Path.Combine, because backslashes are part of the file name on Linux.
-        var folder = Path.Combine("server", identity);
-        return new[] { "*.map", "*.sav", "*.sav.*", "sv.files.*" }.Select(p => Path.Combine(folder, p));
-    }
+    // Path.Combine, because backslashes are part of the file name on Linux.
+    public string GetWipeFolder(GameServer server) => Path.Combine("server", GetIdentity(server));
 
-    public IEnumerable<string> GetFullWipePaths(GameServer server)
+    public bool SurvivesWipe(GameServer server, string name, bool fullWipe)
     {
-        var identity = GetIdentity(server);
-        var folder = Path.Combine("server", identity);
-        // The trailing pattern also takes SQLite's -wal and -journal files.
-        return GetMapWipePaths(server).Concat(
-            new[] { "blueprints", "deaths", "identities", "states", "tokens" }
-                .Select(name => Path.Combine(folder, $"player.{name}.*")));
+        // Settings and logs always stay. So do mod folders, which some servers keep in here
+        // (oxide.directory, carbon.rootdir): losing them would remove every plugin.
+        if (new[] { "cfg", "logs", "oxide", "carbon" }.Contains(name, StringComparer.OrdinalIgnoreCase))
+            return true;
+        var logs = Path.GetRelativePath(Path.Combine(server.InstallPath, GetWipeFolder(server)), GetEffectiveLogDirectory(server));
+        if (name.Equals(logs.Split(Path.DirectorySeparatorChar)[0], StringComparison.OrdinalIgnoreCase))
+            return true;
+        return !fullWipe && name.StartsWith("player.blueprints.", StringComparison.OrdinalIgnoreCase);
     }
 
     public override Dictionary<string, string> GetDefaultSettings() => new()

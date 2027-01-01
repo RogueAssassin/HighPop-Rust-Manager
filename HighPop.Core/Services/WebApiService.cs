@@ -2270,7 +2270,7 @@ async function post(id,a,body,done){
 }
 function wipeServer(id){
   askModal('Wipe the server',[
-    {label:'Type MAP to wipe the map (keeps blueprints), or FULL to wipe everything'},
+    {label:'Type MAP (keeps blueprints) or FULL. Everything else in the save folder except cfg and logs is deleted.'},
     {label:'New map seed (blank keeps the current one)',value:String(1+Math.floor(Math.random()*2147483646))},
     {label:'World size (blank keeps the current one)'},
     {label:'Warn players for how many minutes? (0 = right now, up to 30)',value:'5'}],'Wipe',([kind,seed,size,warn])=>{

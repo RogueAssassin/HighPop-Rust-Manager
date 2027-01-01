@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.21
+
+- A wipe now empties the save folder except `cfg` and `logs` (clans, relationships, states, tokens, `companion.id`, navmesh files, `command_history` and `serveremoji` too). A map wipe still keeps blueprints, and `oxide`/`carbon` folders stay.
+- Advanced metadata to v1.5.21.
+
 ## 1.5.20
 
 - A **Wipe server** button on the desktop and web dashboard: map or full wipe with a new seed and world size, a player countdown you can cancel, and a backup first.

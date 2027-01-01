@@ -6,7 +6,7 @@
     <TextBlock x:Name="Heading" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,10" />
 
     <RadioButton x:Name="RbMap" IsChecked="True" Content="Map wipe (keeps blueprints)" />
-    <RadioButton x:Name="RbFull" Content="Full wipe (map, blueprints and player data)" />
+    <RadioButton x:Name="RbFull" Content="Full wipe (blueprints too)" />
 
     <TextBlock Text="New map seed (blank keeps the current one)" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -22,7 +22,7 @@
 
     <CheckBox x:Name="CbStart" IsChecked="True" Content="Start the server when the wipe is done" />
 
-    <TextBlock Text="The server is stopped and backed up first. Plugin data is not touched." FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+    <TextBlock Text="The server is stopped and backed up first. Everything in its save folder is deleted except cfg and logs; a map wipe also keeps blueprints. Plugin data is not touched." FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
     <TextBlock x:Name="ErrorText" Foreground="{DynamicResource AccentRedBrush}" TextWrapping="Wrap" IsVisible="False" />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">

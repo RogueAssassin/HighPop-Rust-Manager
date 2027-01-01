@@ -9,8 +9,8 @@ namespace HighPop.Services;
 public sealed record WipeRequest(bool Full, string Seed = "", string WorldSize = "", int WarnMinutes = 2, bool StartAfter = true);
 
 /// <summary>
-/// Warns players, stops the server, backs it up, deletes the map (and for a full wipe the player
-/// databases), applies the new map settings and starts it again. Used by the wipe buttons and the scheduler.
+/// Warns players, stops the server, backs it up, empties its save folder (a map wipe keeps
+/// blueprints), applies the new map settings and starts it again. Used by the wipe buttons and the scheduler.
 /// </summary>
 public sealed class WipeService(ServerManagerService manager, BackupService backup, NotificationService notifications)
 {
@@ -86,12 +86,12 @@ public sealed class WipeService(ServerManagerService manager, BackupService back
             if (manager.IsRunning(server.Id) || !ServerLifecycleRules.IsCurrent(server, generation))
                 throw new InvalidOperationException("The server was started during the wipe, so nothing was deleted.");
 
-            var deleted = Delete(server, request.Full ? plugin.GetFullWipePaths(server) : plugin.GetMapWipePaths(server));
+            var deleted = Delete(server, plugin, request.Full);
             if (request.Seed.Length > 0) Apply(server, "seed", "server.seed", request.Seed);
             if (request.WorldSize.Length > 0) Apply(server, "worldSize", "server.worldsize", request.WorldSize);
             if (save != null) await save();
 
-            var done = $"{label} complete: {deleted} file(s) removed.";
+            var done = $"{label} complete: {deleted} item(s) removed.";
             Log(server, done);
             await notifications.NotifyAsync($"{label}: {server.DisplayName}", done, "#D29922");
 
@@ -137,31 +137,29 @@ public sealed class WipeService(ServerManagerService manager, BackupService back
         }
     }
 
-    private static int Delete(GameServer server, IEnumerable<string> patterns)
+    private static int Delete(GameServer server, IWipePlugin plugin, bool fullWipe)
     {
-        var root = Path.GetFullPath(server.InstallPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                   + Path.DirectorySeparatorChar;
-        var files = new List<string>();
-        foreach (var pattern in patterns)
-        {
-            var full = Path.GetFullPath(Path.Combine(root, pattern));
-            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Rejected unsafe wipe path: {pattern}");
-            var dir = Path.GetDirectoryName(full)!;
-            if (Directory.Exists(dir)) files.AddRange(Directory.GetFiles(dir, Path.GetFileName(full)));
-        }
+        var folder = new DirectoryInfo(Path.Combine(server.InstallPath, plugin.GetWipeFolder(server)));
+        if (!folder.Exists) return 0;
 
-        var targets = files.Distinct().ToList();
+        var deleted = 0;
         var errors = new List<string>();
-        foreach (var file in targets)
+        foreach (var entry in folder.GetFileSystemInfos())
         {
-            try { File.Delete(file); }
+            if (plugin.SurvivesWipe(server, entry.Name, fullWipe)) continue;
+            try
+            {
+                // A link is removed on its own; what it points to is left alone.
+                if (entry is DirectoryInfo sub && !sub.Attributes.HasFlag(FileAttributes.ReparsePoint)) sub.Delete(recursive: true);
+                else entry.Delete();
+                deleted++;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(ex.Message); }
         }
         // A half-wiped server must not be started as if the wipe had worked.
         if (errors.Count > 0)
-            throw new InvalidOperationException($"{errors.Count} file(s) could not be deleted: {errors[0]}");
-        return targets.Count;
+            throw new InvalidOperationException($"{errors.Count} item(s) could not be deleted: {errors[0]}");
+        return deleted;
     }
 
     private static void Apply(GameServer server, string key, string convar, string value)

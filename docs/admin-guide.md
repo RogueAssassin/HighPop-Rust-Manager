@@ -78,10 +78,10 @@ for confirmation first.
 
 1. Warn players in game for the minutes you choose. Cancel during this countdown and nothing changes.
 2. Stop the server and take a backup. If the backup fails, nothing is deleted.
-3. Delete the world files in `server/<identity>/`: maps, saves (including the rotated `.sav.1` copies) and sign images (`sv.files.*`). A **full** wipe also deletes the blueprint, death, identity, state and token databases.
+3. Delete everything in `server/<identity>/` except `cfg` and `logs`: maps, saves, every database, `companion.id`, `command_history` and `serveremoji`. A **map** wipe also keeps the blueprints (`player.blueprints.*`). `oxide` and `carbon` folders are kept if your server puts them there.
 4. Set the new seed and world size, if you gave them, and start the server.
 
-The `cfg` folder and plugin data (`oxide/data`, `carbon/data`) are not touched; reset those yourself if your plugins need it. A custom map is chosen by its URL, so change **Custom map URL** before wiping to switch maps. Scheduled wipes do the same work with a two minute warning and keep the current seed.
+Plugin data (`oxide/data`, `carbon/data`) is not touched; reset it yourself if your plugins need it. Because `companion.id` and the player tokens go, players pair Rust+ again after a wipe. A custom map is chosen by its URL, so change **Custom map URL** before wiping to switch maps. Scheduled wipes do the same work with a two minute warning and keep the current seed.
 
 ## server.cfg and map size
 
