@@ -53,7 +53,7 @@ whether Rust really needs it; that tells us whether HighPop must set it.
 ## Not covered yet
 
 - Carbon and the RAM cap are listed below. Running HighPop itself on Linux is covered by Stage 3.
-- Carbon on Linux (blocked in HighPop until its archive layout and start environment are tested).
+- Carbon on Linux: install it from HighPop, start the server and check the console shows Carbon loading. Not yet verified against a live Linux server.
 - Oxide loading under a running server, and the RAM cap (not enforced on Linux).
 ## Stage 3: the installers (about 10 minutes, disposable machine only)
 

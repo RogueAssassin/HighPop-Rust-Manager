@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -47,6 +48,8 @@ public sealed partial class ModManagerService
     internal static string OxideAsset => OperatingSystem.IsWindows() ? OxideWindowsAsset : OxideLinuxAsset;
     internal const string CarbonReleaseRepo  = "CarbonCommunity/Carbon";
     internal const string CarbonWindowsAsset = "Carbon.Windows.Release.zip";
+    internal const string CarbonLinuxAsset   = "Carbon.Linux.Release.tar.gz";
+    internal static string CarbonAsset => OperatingSystem.IsWindows() ? CarbonWindowsAsset : CarbonLinuxAsset;
     private const long MaxFrameworkArchiveBytes = 200L * 1024 * 1024;
     internal const string RogueRustStableManifestUrl =
         "https://raw.githubusercontent.com/RogueAssassin/Oxide.Ext.RogueRust/main/update-manifest.json";
@@ -196,18 +199,22 @@ public sealed partial class ModManagerService
             await InstallCarbonFerriteAsync(installPath, progress);
             return;
         }
-        if (!OperatingSystem.IsWindows())
-            throw new InvalidOperationException(
-                "Installing Carbon from HighPop is not supported on Linux yet. Download Carbon.Linux.Release.tar.gz from " +
-                "https://github.com/CarbonCommunity/Carbon/releases, extract it into the server folder, and HighPop will detect it. " +
-                "Oxide can be installed from HighPop on Linux.");
         EnsureRustInstalled(installPath);
         Report(progress, 0, "Resolving the latest stable Carbon release...");
         var (asset, bytes) = await DownloadVerifiedReleaseAssetAsync(
-            CarbonReleaseRepo, CarbonWindowsAsset, progress, 15);
+            CarbonReleaseRepo, CarbonAsset, progress, 15);
         Report(progress, 55, $"SHA-256 verified for {asset.Name} ({asset.Release}).");
-        ValidateCarbonArchive(bytes);
-        await ExtractArchiveAsync(bytes, installPath, "carbon", progress);
+        if (OperatingSystem.IsWindows())
+        {
+            ValidateCarbonArchive(bytes);
+            await ExtractArchiveAsync(bytes, installPath, "carbon", progress);
+        }
+        else
+        {
+            ValidateCarbonLinuxArchive(bytes);
+            Report(progress, 65, "Extracting carbon into the Rust server...");
+            await ExtractTarGzAsync(bytes, installPath);
+        }
         Report(progress, 100, $"Carbon installed and verified ({asset.Release}). Restart Rust to load the framework.");
     }
 
@@ -228,6 +235,32 @@ public sealed partial class ModManagerService
         {
             throw new InvalidDataException("The downloaded Carbon Windows archive is invalid.", ex);
         }
+    }
+
+    internal static void ValidateCarbonLinuxArchive(byte[] bytes) => RequireTarEntries(bytes, "Carbon",
+        "carbon/managed/Carbon.dll", "carbon/managed/Carbon.Preloader.dll", "libdoorstop.so");
+
+    private static void RequireTarEntries(byte[] bytes, string what, params string[] required)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            using var tar = new TarReader(new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress));
+            while (tar.GetNextEntry() is { } entry)
+                names.Add(entry.Name.StartsWith("./", StringComparison.Ordinal) ? entry.Name[2..] : entry.Name);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            throw new InvalidDataException($"The downloaded {what} archive is invalid.", ex);
+        }
+        if (!required.All(names.Contains))
+            throw new InvalidDataException($"The downloaded {what} archive is missing required files.");
+    }
+
+    private static async Task ExtractTarGzAsync(byte[] bytes, string installPath)
+    {
+        using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+        await TarFile.ExtractToDirectoryAsync(gzip, installPath, overwriteFiles: true);
     }
 
     public async Task<string> InstallRogueRustAsync(

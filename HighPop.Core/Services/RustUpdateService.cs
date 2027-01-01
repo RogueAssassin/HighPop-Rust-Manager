@@ -144,13 +144,6 @@ public sealed class RustUpdateService
                     ? (true, "Oxide reinstalled and detected.")
                     : (false, "Oxide was reinstalled but is not detected in the server folder.");
             default: // Carbon
-                if (!OperatingSystem.IsWindows())
-                {
-                    // Carbon lives in its own folders, which a Steam update leaves alone; HighPop just cannot refresh it here.
-                    return ModManagerService.IsCarbonInstalled(server.InstallPath)
-                        ? (true, "Carbon is still installed. HighPop cannot update Carbon on Linux, so check its releases for a build that matches this Rust update.")
-                        : (false, "Carbon is no longer detected in the server folder.");
-                }
                 try
                 {
                     log("[AutoUpdate] Updating Carbon for the new Rust build...", ConsoleMessageType.System);

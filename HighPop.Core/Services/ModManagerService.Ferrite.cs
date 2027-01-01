@@ -84,12 +84,7 @@ public sealed partial class ModManagerService
         string[] required = ["carbon/managed/Carbon.dll", "preload/Carbon.Ferrite.dll"];
         if (OperatingSystem.IsWindows()) { RequireZipEntries(bytes, "Carbon Ferrite", required); return; }
 
-        using var tar = new TarReader(new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress));
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        while (tar.GetNextEntry() is { } entry)
-            names.Add(entry.Name.StartsWith("./", StringComparison.Ordinal) ? entry.Name[2..] : entry.Name);
-        if (!required.All(names.Contains))
-            throw new InvalidDataException("The downloaded Carbon Ferrite archive is missing required files.");
+        RequireTarEntries(bytes, "Carbon Ferrite", required);
     }
 
     private static void RequireZipEntries(byte[] bytes, string what, params string[] required)
@@ -141,8 +136,7 @@ public sealed partial class ModManagerService
         if (OperatingSystem.IsWindows())
             await ExtractArchiveAsync(bytes, installPath, "carbon", progress);
         else
-            await TarFile.ExtractToDirectoryAsync(
-                new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress), installPath, overwriteFiles: true);
+            await ExtractTarGzAsync(bytes, installPath);
         Report(progress, 100,
             $"Carbon installed and verified ({asset.Release}). Restart Rust to load it.{FerritePluginWarning(installPath)}");
     }

@@ -2012,7 +2012,21 @@ public class ServerManagerService
     {
         var native = Path.Combine(exeDir, "RustDedicated_Data", "Plugins", "x86_64");
         var existing = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH");
-        psi.Environment["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(existing) ? native : native + ":" + existing;
+        var libraries = string.IsNullOrEmpty(existing) ? native : native + ":" + existing;
+
+        // Carbon for Unity loads through Doorstop, which on Linux is switched on by these variables
+        // (carbon/tools/environment.sh). Ferrite loads Carbon by itself and needs none of them.
+        var doorstop = Path.Combine(exeDir, "libdoorstop.so");
+        var preloader = Path.Combine(exeDir, "carbon", "managed", "Carbon.Preloader.dll");
+        if (File.Exists(doorstop) && File.Exists(preloader) && ModManagerService.DetectEngine(exeDir) != RustEngine.Ferrite)
+        {
+            libraries = exeDir + ":" + libraries;
+            psi.Environment["DOORSTOP_ENABLED"] = "1";
+            psi.Environment["DOORSTOP_TARGET_ASSEMBLY"] = preloader;
+            var preload = Environment.GetEnvironmentVariable("LD_PRELOAD");
+            psi.Environment["LD_PRELOAD"] = string.IsNullOrEmpty(preload) ? doorstop : doorstop + ":" + preload;
+        }
+        psi.Environment["LD_LIBRARY_PATH"] = libraries;
     }
 
     private static string? TryFindExecutable(string installPath, string hintExe)
