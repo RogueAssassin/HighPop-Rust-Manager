@@ -797,7 +797,10 @@ public partial class WebApiService : IDisposable
                             await (now?.Invoke(id) ?? Task.CompletedTask);
                         }
                         break;
-                    case "cancel-countdown": await CancelCountdownAsync(id); break;
+                    case "cancel-countdown": Wipes?.Cancel(id); await CancelCountdownAsync(id); break;
+                    case "wipe":
+                        if (!await StartWipeAsync(req, resp, id, authedUser?.Username ?? "api")) return;
+                        break;
                     case "update":  await (UpdateServer?.Invoke(id) ?? Task.CompletedTask); break;
                     case "backup":  await (BackupServer?.Invoke(id) ?? Task.CompletedTask); break;
                     case "cmd":
@@ -1530,6 +1533,7 @@ function upsertCard(s){
     <button class="btn bb" id="btn_restart_${id}" onclick="act('${id}','restart')">Restart</button>
     <button class="btn bo" onclick="act('${id}','update')">Update</button>
     <button class="btn bo" onclick="act('${id}','backup')">Back up now</button>
+    <button class="btn br adm" onclick="wipeServer('${id}')">Wipe</button>
   </div>
 </div>
 <div class="countdown" id="cd_${id}" style="display:none"><span id="cdtxt_${id}" role="status"></span><button class="btn bo sm adm" onclick="act('${id}','cancel-countdown')">Cancel countdown</button></div>
@@ -2257,12 +2261,23 @@ function renderCountdown(id){
   box.style.display=c?'':'none';
   if(!c)return;
   const left=Math.max(0,Math.round((c.ends-Date.now())/1000));
-  setText('cdtxt_'+id,(c.action==='stop'?'Shutting down':'Restarting')+' in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Players are being warned.');
+  setText('cdtxt_'+id,(c.action==='stop'?'Shutting down':c.action==='wipe'?'Wiping':'Restarting')+' in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Players are being warned.');
 }
 setInterval(()=>Object.keys(countdowns).forEach(renderCountdown),1000);
 async function post(id,a,body,done){
   try{await api('servers/'+id+'/'+a,'POST',body);toast(done);setTimeout(loadAll,800);}
   catch(e){toast('Error: '+e,true);}
+}
+function wipeServer(id){
+  askModal('Wipe the server',[
+    {label:'Type MAP to wipe the map (keeps blueprints), or FULL to wipe everything'},
+    {label:'New map seed (blank keeps the current one)',value:String(1+Math.floor(Math.random()*2147483646))},
+    {label:'World size (blank keeps the current one)'},
+    {label:'Warn players for how many minutes? (0 = right now, up to 30)',value:'5'}],'Wipe',([kind,seed,size,warn])=>{
+    const k=kind.toUpperCase();
+    if(k!=='MAP'&&k!=='FULL'){toast('Type MAP or FULL to wipe.',true);return;}
+    post(id,'wipe',{full:k==='FULL',seed,worldSize:size,warnMinutes:Number(warn||0)},'Wipe started. Progress shows in the Console tab.');
+  },true);
 }
 function act(id,a){
   if(a==='stop'||a==='restart'){

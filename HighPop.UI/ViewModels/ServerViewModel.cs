@@ -2345,6 +2345,9 @@ public partial class PluginFieldVm : CommunityToolkit.Mvvm.ComponentModel.Observ
     private readonly Action? _changed;
     public HighPop.Games.ConfigField Field { get; }
 
+    /// <summary>Re-reads a value that something else changed, such as a wipe setting a new seed.</summary>
+    public void Refresh() => OnPropertyChanged(nameof(Value));
+
     public PluginFieldVm(GameServer server, HighPop.Games.ConfigField field, Action? changed = null)
     {
         _server = server;

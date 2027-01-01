@@ -92,6 +92,7 @@ public partial class App : Application
         s.AddSingleton<BackupService>();
         s.AddSingleton<NotificationService>();
         s.AddSingleton<PerformanceMonitorService>();
+        s.AddSingleton<WipeService>();
         s.AddSingleton<ScheduledTaskService>();
         s.AddSingleton<ITrayStatus, AppTray>();
         s.AddSingleton<SystemMetricsService>();

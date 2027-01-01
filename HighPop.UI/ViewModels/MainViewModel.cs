@@ -168,8 +168,9 @@ public partial class MainViewModel : BaseViewModel
         ConfigPresetService presets, LogWatcherService logWatcher,
         ServerHealthService healthCheck, RustTelemetryService telemetry,
         ServerProfileTransferService profileTransfer, RustReferenceService rustReference,
-        RogueRustPluginCatalogService pluginCatalog)
+        RogueRustPluginCatalogService pluginCatalog, WipeService wipes)
     {
+        _wipes = wipes;
         _groupBans = groupBans;
         _moderation = moderation;
         _hygiene   = hygiene;
@@ -358,6 +359,8 @@ public partial class MainViewModel : BaseViewModel
         _webApi.GetMetrics    = () => metrics.Current;
         _webApi.Perf          = perfMonitor;
         _webApi.Moderation    = _moderation;
+        _webApi.Wipes         = wipes;
+        _webApi.SaveServers   = SaveAfterWipeAsync;
         _webApi.Query         = (id, cmd) => manager.QueryAsync(id, cmd);
         _webApi.SaveVariable  = async (id, name, value) =>
         {
@@ -1379,6 +1382,41 @@ public partial class MainViewModel : BaseViewModel
     {
         if (vm == null) return;
         _remoteMachines.RemoveMachine(vm.Definition.Id);
+    }
+
+    // ── Wipe ──────────────────────────────────────────────────────────────────
+    private readonly WipeService _wipes;
+
+    private Task SaveAfterWipeAsync() => UiDispatcher.RunTaskAsync(() =>
+    {
+        _config.SaveServers(Servers.Select(v => v.Server).ToList());
+        foreach (var vm in Servers)
+            foreach (var field in vm.PluginFields) field.Refresh();
+        return Task.CompletedTask;
+    });
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task WipeServerAsync(ServerViewModel? vm)
+    {
+        if (vm == null) return;
+        var server = vm.Server;
+        if (_wipes.IsWiping(server.Id))
+        {
+            if (_wipes.SecondsLeft(server.Id) != null
+                && Dialogs.Show("Cancel the wipe that is counting down?", "HighPop — Wipe", DialogButtons.YesNo, DialogImage.Question) == DialogResult.Yes)
+                _wipes.Cancel(server.Id);
+            return;
+        }
+
+        var request = await Dialogs.AskWipeAsync(server.DisplayName,
+            server.GameSpecificSettings.GetValueOrDefault("seed", "12345"),
+            server.GameSpecificSettings.GetValueOrDefault("worldSize", "4500"));
+        if (request == null) return;
+        try { await _wipes.WipeAsync(server, request, LifecycleInitiator.Operator, SaveAfterWipeAsync); }
+        catch (Exception ex)
+        {
+            Dialogs.Show(ex.Message, "HighPop — Wipe failed", DialogButtons.OK, DialogImage.Error);
+        }
     }
 
     [RelayCommand]

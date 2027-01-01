@@ -39,7 +39,7 @@ public partial class WebApiService
     private object? CountdownFor(string serverId)
         => _countdowns.TryGetValue(serverId, out var c)
             ? new { c.Action, SecondsLeft = Math.Max(0, (int)((c.EndsUtc - DateTime.UtcNow) / CountdownSecond)) }
-            : null;
+            : Wipes?.SecondsLeft(serverId) is { } left ? new { Action = "wipe", SecondsLeft = left } : null;
 
     private async Task RunCountdownAsync(GameServer server, Countdown countdown, int minutes)
     {
