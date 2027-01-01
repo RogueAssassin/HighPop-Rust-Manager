@@ -3,20 +3,17 @@ using HighPop.Models;
 namespace HighPop.Games;
 
 /// <summary>
-/// Implemented by plugins that support scheduled world wipes.
-/// Returns the glob patterns (relative to InstallPath) that should be deleted on a full wipe.
+/// Implemented by plugins that support world wipes. A wipe empties one save folder
+/// except for the entries the plugin says survive it.
 /// </summary>
 public interface IWipePlugin
 {
-    /// <summary>
-    /// Glob patterns of files/directories to delete for a full wipe (map + player data).
-    /// Paths are relative to <see cref="GameServer.InstallPath"/>.
-    /// </summary>
-    IEnumerable<string> GetFullWipePaths(GameServer server);
+    /// <summary>The save folder, relative to InstallPath.</summary>
+    string GetWipeFolder(GameServer server);
 
     /// <summary>
-    /// Glob patterns for a map-only wipe (world data, no blueprints/player data removed).
-    /// Return the same as <see cref="GetFullWipePaths"/> if there is no distinction.
+    /// Whether a file or folder directly inside the save folder is kept. A full wipe
+    /// removes player progress as well; a map wipe keeps it.
     /// </summary>
-    IEnumerable<string> GetMapWipePaths(GameServer server);
+    bool SurvivesWipe(GameServer server, string name, bool fullWipe);
 }
