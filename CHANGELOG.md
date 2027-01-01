@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.22
+
+- Linux: the `.deb` packages now install the 32-bit libraries SteamCMD needs. Without them, installing Rust failed with `SteamCMD exited with code 127`; the message now says how to fix it.
+- Advanced metadata to v1.5.22.
+
 ## 1.5.21
 
 - A wipe now empties the save folder except `cfg` and `logs` (clans, relationships, states, tokens, `companion.id`, navmesh files, `command_history` and `serveremoji` too). A map wipe still keeps blueprints, and `oxide`/`carbon` folders stay.

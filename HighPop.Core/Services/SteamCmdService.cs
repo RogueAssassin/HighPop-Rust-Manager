@@ -355,6 +355,9 @@ public class SteamCmdService
         if (exitCode != 0 && steamError == null)
         {
             var message = $"SteamCMD exited with code {exitCode}";
+            // 127 on Linux: SteamCMD is a 32-bit program and the system lacks the 32-bit loader.
+            if (exitCode == 127 && OperatingSystem.IsLinux())
+                message += ". Install the 32-bit libraries it needs, then try again: sudo apt install lib32gcc-s1 lib32stdc++6";
             OutputReceived?.Invoke(serverId, $"[HighPop] {message}");
             if (throwOnSteamError) throw new InvalidOperationException(message);
         }
