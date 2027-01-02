@@ -14,7 +14,7 @@ void Check(bool condition, string name)
     if (!condition) failures.Add(name);
 }
 
-Check(AppInfo.Version == "1.5.23", "application and release metadata report v1.5.23");
+Check(AppInfo.Version == "1.5.24", "application and release metadata report v1.5.24");
 {
     var legacySalt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     var legacy = Convert.ToBase64String(legacySalt) + ":" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
@@ -331,6 +331,53 @@ Check(ModManagerService.OxideReleaseRepo == "OxideMod/Oxide.Rust"
       && ModManagerService.CarbonLinuxAsset == "Carbon.Linux.Release.tar.gz"
       && ModManagerService.CarbonAsset == (OperatingSystem.IsWindows() ? ModManagerService.CarbonWindowsAsset : ModManagerService.CarbonLinuxAsset),
     "Oxide and Carbon install from their official GitHub releases");
+
+// Removing a framework takes its files and leaves the operator's content; plugin files match whatever their capitals.
+{
+    var root = Directory.CreateTempSubdirectory("highpop-remove-").FullName;
+    string At(string relative) => Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+    void Put(params string[] files)
+    {
+        foreach (var file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(At(file))!);
+            File.WriteAllText(At(file), file);
+        }
+    }
+
+    Put("carbon/managed/Carbon.dll", "carbon/plugins/Kits.cs", "carbon/configs/Kits.json", "winhttp.dll", "libdoorstop.so");
+    ModManagerService.RemoveCarbon(root, removeContent: false);
+    Check(!ModManagerService.IsCarbonInstalled(root) && !File.Exists(At("winhttp.dll")) && !File.Exists(At("libdoorstop.so"))
+          && File.Exists(At("carbon/plugins/Kits.cs")) && File.Exists(At("carbon/configs/Kits.json")),
+        "removing Carbon keeps its plugins and configs");
+    ModManagerService.RemoveCarbon(root, removeContent: true);
+    Check(!Directory.Exists(At("carbon"))
+          && Directory.GetFiles(At(ModManagerService.RemovedContentFolder), "Kits.cs", SearchOption.AllDirectories).Length == 1,
+        "removing Carbon's content moves it aside instead of destroying it");
+
+    Put("RustDedicated_Data/Managed/Assembly-CSharp.dll", "RustDedicated_Data/Managed/Oxide.Rust.dll",
+        "Oxide.Compiler", "oxide/plugins/kits.cs");
+    var restoreFailed = false;
+    try { await ModManagerService.RemoveOxideAsync(root, false, () => throw new IOException("Steam is down")); }
+    catch (IOException) { restoreFailed = true; }
+    Check(restoreFailed && File.Exists(At("RustDedicated_Data/Managed/Oxide.Rust.dll")) && File.Exists(At("Oxide.Compiler")),
+        "Oxide stays in place when Rust's files cannot be restored");
+    await ModManagerService.RemoveOxideAsync(root, false, () =>
+    {
+        Put("RustDedicated_Data/Managed/Assembly-CSharp.dll");
+        return Task.CompletedTask;
+    });
+    Check(!File.Exists(At("RustDedicated_Data/Managed/Oxide.Rust.dll")) && !File.Exists(At("Oxide.Compiler"))
+          && Directory.GetDirectories(At("RustDedicated_Data")).Length == 1 && File.Exists(At("oxide/plugins/kits.cs")),
+        "removing Oxide restores Rust's files and keeps the plugins");
+
+    Check(Path.GetFileName(RogueRustPluginCatalogService.FindPluginFile(At("oxide/plugins"), "Kits.cs"))
+          .Equals("kits.cs", StringComparison.OrdinalIgnoreCase)
+          && RogueRustPluginCatalogService.ReadInstalledVersion(
+              RogueRustPluginCatalogService.FindPluginFile(At("oxide/plugins"), "KITS.cs")) != null,
+        "an installed plugin is found whatever the capitals of its file name");
+    Directory.Delete(root, recursive: true);
+}
 
 // Framework downloads must match the SHA-256 digest GitHub publishes for the release asset.
 {

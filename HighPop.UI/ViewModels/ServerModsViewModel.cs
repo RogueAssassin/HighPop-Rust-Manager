@@ -49,6 +49,51 @@ public partial class ServerModsViewModel : BaseViewModel
     public bool CanInstallOxide => IsStopped && !ModBusy && !IsCarbonInstalled && EngineMatches;
     public bool CanInstallCarbon => IsStopped && !ModBusy && !IsOxideInstalled && EngineMatches;
 
+    // ── Remove a framework ───────────────────────────────────────────────────
+
+    /// <summary>Also move the framework's plugins, configs and data out of the server.</summary>
+    [ObservableProperty] private bool _removeModContent;
+
+    public bool CanRemoveOxide => IsStopped && !ModBusy && IsOxideInstalled;
+    public bool CanRemoveCarbon => IsStopped && !ModBusy && IsCarbonInstalled;
+
+    [RelayCommand]
+    private Task RemoveOxideAsync() => RemoveFrameworkAsync(ModFramework.Oxide,
+        "Rust's original files are downloaded again with SteamCMD, which can take a few minutes.");
+
+    [RelayCommand]
+    private Task RemoveCarbonAsync() => RemoveFrameworkAsync(ModFramework.Carbon, string.Empty);
+
+    private async Task RemoveFrameworkAsync(ModFramework framework, string note)
+    {
+        if (ModBusy) return;
+        var content = RemoveModContent
+            ? $"Its plugins, configs and data are moved to the {ModManagerService.RemovedContentFolder} folder."
+            : "Its plugins, configs and data stay where they are.";
+        if (Dialogs.Show($"Remove {framework} from {Server.DisplayName}?\n\n{content}\n{note}".TrimEnd(),
+                $"Remove {framework}", DialogButtons.YesNo, DialogImage.Warning) != DialogResult.Yes)
+            return;
+
+        ModBusy = true;
+        try
+        {
+            ModStatusText = $"Removing {framework}…";
+            ModStatusText = await _owner.RemoveFrameworkAsync(framework, RemoveModContent);
+            AppendLog("[Mods] " + ModStatusText, ConsoleMessageType.System);
+            AddActionLog($"{framework} removed");
+        }
+        catch (Exception ex)
+        {
+            ModStatusText = $"{framework} was not removed: {ex.Message}";
+            AppendLog("[Mods] " + ModStatusText, ConsoleMessageType.Error);
+        }
+        finally
+        {
+            ModBusy = false;
+            RefreshInstalledPlugins();
+        }
+    }
+
     // ── Server engine (Unity or Ferrite) ─────────────────────────────────────
 
     public IReadOnlyList<string> EngineOptions { get; } = ["Unity builds", "Ferrite builds (.NET 11)"];
@@ -89,7 +134,7 @@ public partial class ServerModsViewModel : BaseViewModel
 
     public string CarbonNote => ShowFerrite
         ? "Installs the latest official Carbon Ferrite release for the server's new-engine branch, SHA-256 verified. Stop Rust first and do not combine Carbon with Oxide."
-        : "Installs the latest stable official Carbon release. Stop Rust first and do not combine Carbon with Oxide. Plugins and configuration are preserved on update. Unity Carbon is not available on Linux yet.";
+        : "Installs the latest stable official Carbon release. Stop Rust first and do not combine Carbon with Oxide. Plugins and configuration are preserved on update.";
 
     [ObservableProperty] private string _ferriteLatestText = string.Empty;
 
@@ -161,6 +206,8 @@ public partial class ServerModsViewModel : BaseViewModel
         OnPropertyChanged(nameof(CanInstallOxide));
         OnPropertyChanged(nameof(CanInstallCarbon));
         OnPropertyChanged(nameof(CanInstallRogueRust));
+        OnPropertyChanged(nameof(CanRemoveOxide));
+        OnPropertyChanged(nameof(CanRemoveCarbon));
         RaiseCatalogUpdateChanged();
     }
 
@@ -547,5 +594,7 @@ public partial class ServerModsViewModel : BaseViewModel
         OnPropertyChanged(nameof(CanInstallCarbon));
         OnPropertyChanged(nameof(CanInstallRogueRust));
         OnPropertyChanged(nameof(IsRogueRustBlocked));
+        OnPropertyChanged(nameof(CanRemoveOxide));
+        OnPropertyChanged(nameof(CanRemoveCarbon));
     }
 }

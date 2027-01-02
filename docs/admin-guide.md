@@ -118,6 +118,16 @@ it cannot tell whether a release the project itself published is safe, so keep b
 GitHub allows 60 release lookups per hour from one network address, so very frequent installs can
 briefly hit that limit.
 
+### Removing a framework
+
+To switch between Oxide and Carbon, stop the server and use **Remove Oxide** or **Remove Carbon** on the Mods tab (headless: `highpop-server remove-mods <name> oxide|carbon`), then install the other one.
+
+- **Removing Oxide** deletes Oxide and downloads Rust's original files again with SteamCMD. If that fails, Oxide is left as it was.
+- **Removing Carbon** deletes Carbon's files and loader; nothing needs downloading.
+- Plugins, configs and data stay in `oxide/` or `carbon/`. Tick the box (headless: `--remove-content`) to move them into `highpop-removed/` instead.
+
+Carbon reads plugins from `carbon/plugins` and Oxide from `oxide/plugins`, so copy across the ones you want after switching.
+
 ## Ferrite builds
 
 Ferrite is Rust's .NET 11 server. To move a server to it, set the Rust branch to `new-engine`,

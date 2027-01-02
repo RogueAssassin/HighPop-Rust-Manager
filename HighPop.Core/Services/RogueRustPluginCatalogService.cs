@@ -107,8 +107,20 @@ public sealed partial class RogueRustPluginCatalogService
         return catalog
             .Select(plugin => plugin.WithInstalledVersion(pluginDirectory == null
                 ? null
-                : ReadInstalledVersion(Path.Combine(pluginDirectory, plugin.FileName))))
+                : ReadInstalledVersion(FindPluginFile(pluginDirectory, plugin.FileName))))
             .ToList();
+    }
+
+    /// <summary>
+    /// The plugin's file in <paramref name="directory"/>, matched without regard to capitals (Linux file
+    /// names are case sensitive, plugin names are not); the catalog's own name when there is none.
+    /// </summary>
+    internal static string FindPluginFile(string directory, string fileName)
+    {
+        var exact = Path.Combine(directory, fileName);
+        if (File.Exists(exact) || !Directory.Exists(directory)) return exact;
+        return Directory.EnumerateFiles(directory)
+            .FirstOrDefault(path => Path.GetFileName(path).Equals(fileName, StringComparison.OrdinalIgnoreCase)) ?? exact;
     }
 
     /// <summary>Installs or updates one plugin and returns the installed version.</summary>
@@ -137,7 +149,8 @@ public sealed partial class RogueRustPluginCatalogService
                 $"The downloaded {plugin.FileName} is not a valid Oxide/Carbon plugin named {expectedName}.");
 
         Directory.CreateDirectory(paths.PluginDirectory);
-        var destination = Path.Combine(paths.PluginDirectory, plugin.FileName);
+        // Replace the installed file whatever its capitals are, or Linux would end up with two copies.
+        var destination = FindPluginFile(paths.PluginDirectory, plugin.FileName);
         // The staging name does not end in .cs, so Oxide/Carbon file watchers ignore it until the
         // atomic rename below replaces the live plugin in one step.
         var staging = destination + ".highpop-download";

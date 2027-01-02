@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.24
+
+- **Remove Oxide** and **Remove Carbon** on the Mods tab (and `highpop-server remove-mods`), so a server can switch frameworks. Plugins, configs and data are kept unless you ask to move them out.
+- Installed plugins are now recognised whatever the capitals of their file names, so Linux shows the right installed versions and updates and no longer installs a second copy.
+- Advanced metadata to v1.5.24.
+
 ## 1.5.23
 
 - Carbon can now be installed and updated on Linux (`Carbon.Linux.Release.tar.gz`), and a Linux server with Carbon is started with its loader switched on. Before, a hand-installed Carbon did not load. Windows and Linux each download their own Oxide and Carbon builds.

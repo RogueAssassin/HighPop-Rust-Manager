@@ -1,3 +1,4 @@
+using HighPop.Games;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using HighPop.Models;
@@ -18,6 +19,8 @@ internal static class Cli
         highpop-server add <name> [--path DIR] [--autostart]
                                                  create a Rust server profile
         highpop-server install <name|id>         install or update Rust with SteamCMD
+        highpop-server remove-mods <name|id> oxide|carbon [--remove-content]
+                                                 remove a mod framework so you can switch to the other
         highpop-server autoupdate <name|id> on|off [--every MIN] [--warn MIN] [--start-without-framework]
                                                  watch for Rust updates and apply them with a player warning
         highpop-server start|stop|restart <name|id>
@@ -37,6 +40,7 @@ internal static class Cli
                 "user" => User(args),
                 "add" => Add(args),
                 "install" => await InstallAsync(args),
+                "remove-mods" => await RemoveModsAsync(args),
                 "autoupdate" => AutoUpdate(args),
                 "start" or "stop" or "restart" => await ControlAsync(cmd, args),
                 _ => Help()
@@ -232,6 +236,22 @@ internal static class Cli
         var config = sp.GetRequiredService<ConfigService>();
         var server = Resolve(Load(config), args.Skip(1).FirstOrDefault());
         await Installer.InstallAsync(sp, server, Console.WriteLine);
+        return 0;
+    }
+
+    private static async Task<int> RemoveModsAsync(string[] args)
+    {
+        using var sp = HostServices.Build();
+        var server = Resolve(Load(sp.GetRequiredService<ConfigService>()), args.Skip(1).FirstOrDefault());
+        var framework = args.Skip(2).FirstOrDefault()?.ToLowerInvariant() switch
+        {
+            "oxide" => ModFramework.Oxide,
+            "carbon" => ModFramework.Carbon,
+            _ => throw new InvalidOperationException("Say which to remove: oxide or carbon."),
+        };
+        Console.WriteLine(await sp.GetRequiredService<RustUpdateService>().RemoveFrameworkAsync(
+            server, GameRegistry.Get("rust")!, framework, args.Contains("--remove-content"),
+            (text, _) => Console.WriteLine(text)));
         return 0;
     }
 
