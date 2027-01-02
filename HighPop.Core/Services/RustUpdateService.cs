@@ -96,6 +96,41 @@ public sealed class RustUpdateService
         "Please finish what you are doing and log out safely; the world is saved first.";
 
     /// <summary>
+    /// Removes Oxide or Carbon from a stopped server. <paramref name="removeContent"/> also moves its
+    /// plugins, configs and data out of the way. Oxide needs Rust's files revalidated with SteamCMD.
+    /// </summary>
+    public async Task<string> RemoveFrameworkAsync(
+        GameServer server, IGamePlugin plugin, ModFramework framework, bool removeContent,
+        Action<string, ConsoleMessageType> log)
+    {
+        var gate = _gates.GetOrAdd(server.Id, _ => new SemaphoreSlim(1, 1));
+        if (!await gate.WaitAsync(0))
+            throw new InvalidOperationException("An update is running for this server. Try again when it finishes.");
+        try
+        {
+            if (framework == ModFramework.Carbon)
+                ModManagerService.RemoveCarbon(server.InstallPath, removeContent);
+            else if (framework == ModFramework.Oxide)
+            {
+                log("[Mods] Removing Oxide and restoring Rust's original files with SteamCMD...", ConsoleMessageType.System);
+                await ModManagerService.RemoveOxideAsync(server.InstallPath, removeContent, async () =>
+                {
+                    await _steam.DownloadSteamCmdAsync(server.Id);
+                    await _steam.InstallOrUpdateAsync(server.Id, plugin.SteamAppId, server.InstallPath, null, null,
+                        ResolveBranch(server, plugin));
+                });
+            }
+            else throw new ArgumentOutOfRangeException(nameof(framework));
+
+            var content = removeContent
+                ? $"Its plugins, configs and data were moved to {ModManagerService.RemovedContentFolder}."
+                : "Its plugins, configs and data were left in place.";
+            return $"{framework} removed. {content}";
+        }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>
     /// After the server files change, Oxide has to be put back (the update replaces the game files it patches)
     /// and Carbon is refreshed where HighPop can install it. Returns whether the framework is usable.
     /// </summary>

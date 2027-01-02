@@ -1369,6 +1369,28 @@ public partial class ServerViewModel : BaseViewModel, IDisposable
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
 
+    /// <summary>Removes Oxide or Carbon; the server cannot be started while it runs.</summary>
+    internal async Task<string> RemoveFrameworkAsync(ModFramework framework, bool removeContent)
+    {
+        if (Plugin == null || IsRunning || IsInstalling)
+            throw new InvalidOperationException("Stop the server before removing a mod framework.");
+        _updateService ??= new RustUpdateService(_manager, _steamCmd, _backup, _notifications, _mods);
+        IsInstalling = true;
+        Server.Status = ServerStatus.Installing;
+        RefreshStatus();
+        try
+        {
+            return await _updateService.RemoveFrameworkAsync(Server, Plugin, framework, removeContent,
+                (text, type) => AppendLog(text, type));
+        }
+        finally
+        {
+            IsInstalling = false;
+            Server.Status = ServerStatus.Stopped;
+            RefreshStatus();
+        }
+    }
+
     [RelayCommand]
     internal void RefreshInstalledPlugins()
     {

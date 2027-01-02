@@ -84,6 +84,8 @@
                     IsEnabled="{Binding Mods.CanInstallOxide}" />
             <Button Content="Open plugins folder" Command="{Binding Mods.OpenPluginFolderCommand}"
                     IsVisible="{Binding IsOxideInstalled}" />
+            <Button Content="Remove Oxide" Classes="danger" Command="{Binding Mods.RemoveOxideCommand}"
+                    IsVisible="{Binding IsOxideInstalled}" IsEnabled="{Binding Mods.CanRemoveOxide}" />
           </StackPanel>
         </StackPanel>
       </Border>
@@ -98,9 +100,14 @@
                     IsEnabled="{Binding Mods.CanInstallCarbon}" />
             <Button Content="Open Carbon plugins" Command="{Binding Mods.OpenCarbonPluginFolderCommand}"
                     IsVisible="{Binding IsCarbonInstalled}" />
+            <Button Content="Remove Carbon" Classes="danger" Command="{Binding Mods.RemoveCarbonCommand}"
+                    IsVisible="{Binding IsCarbonInstalled}" IsEnabled="{Binding Mods.CanRemoveCarbon}" />
           </StackPanel>
         </StackPanel>
       </Border>
+
+      <CheckBox Content="When removing Oxide or Carbon, also move its plugins, configs and data out of the server"
+                IsChecked="{Binding Mods.RemoveModContent}" IsVisible="{Binding IsRust}" Margin="4,0,0,12" />
 
       <!-- RogueRust extension -->
       <Border Classes="card" IsVisible="{Binding IsRust}">
